@@ -124,6 +124,21 @@ Under the hood, the environment discovery data is collected purely using Azure R
 
 </details>
 
+### How is the Azure oAuth token handled during the environment discovery?
+
+<details>
+
+<summary>Click to expand the answer</summary>
+
+The `Invoke-AzplEnvironmentDiscovery` cmdlet supports two ways of handling the Azure oAuth token:
+
+- **Static token (recommended)**: A single token is passed to the cmdlet using the `-Token` parameter and used for all API calls. This speeds up the discovery and is more efficient when the Azure environment is not too large.
+- **Token retrieved before each API call**: If the `-Token` parameter is not specified, the cmdlet retrieves a token from the current Az PowerShell session using `Get-AzAccessToken` before each API call. The Az PowerShell module serves the cached token and renews it when it is close to expiry, so the token does not expire during long running discoveries. Only consider this option when working in a large environment, where a static token may expire before the discovery completes.
+
+In the Azure DevOps pipeline and GitHub Actions workflow, this behaviour is controlled by the `useStaticToken` parameter (default `true`) of the environment discovery template.
+
+</details>
+
 ### Why does the environment discovery artifact need to be encrypted?
 
 <details>

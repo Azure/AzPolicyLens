@@ -4,7 +4,7 @@
   RootModule        = 'AzPolicyLens.Wiki.psm1'
 
   # Version number of this module.
-  ModuleVersion     = '2.3.3'
+  ModuleVersion     = '3.0.0'
 
   # Supported PSEditions
   # CompatiblePSEditions = @()
@@ -123,8 +123,8 @@
       # IconUri = ''
 
       # ReleaseNotes of this module
-      ReleaseNotes = '2.3.3 - July 2026
-Version 2.3.3 Release
+      ReleaseNotes = '3.0.0 - December 2026
+Version 3.0.0 Release
 '
 
       # Prerelease string of this module

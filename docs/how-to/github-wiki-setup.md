@@ -87,7 +87,7 @@ After the PAT is generated, you will see the following permissions summary for t
 If you are using GitHub hosted runners, there is no additional software requirement as the necessary tools are already installed. If you are using self-hosted runners, please ensure that the following software is installed:
 
 - PowerShell 7.2 or above
-- Azure CLI or Az PowerShell Module (for generating Azure oAuth token during the wiki generation process)
+- Az PowerShell Module (for authenticating to Azure and retrieving Azure oAuth tokens during the environment discovery process)
 - Git (for pushing the generated wiki content to the GitHub Wiki repository)
 - AzPolicyTest PowerShell Module version 3.2.0 or later (for syntax validation of policy definitions and initiatives during the wiki generation process)
 
@@ -172,7 +172,7 @@ For each environment (Azure Management Group) that you want to generate wiki for
 
   - A json string that maps the credential for the [Azure Login Action](https://github.com/marketplace/actions/azure-login#creds)
 
-The workflow uses the `creds` input of the Azure Login Action to authenticate to Azure and generate an Azure oAuth token for accessing the Azure Resource Manager API during the wiki generation process.
+The workflow uses the `creds` input of the Azure Login Action to authenticate to Azure and retrieve Azure oAuth tokens for accessing the Azure Resource Manager API during the environment discovery process.
 
 Please refer to the GitHub documentation for `Azure Login Action` for how to create such credential json string and store it as GitHub Action secrets.
 
@@ -260,6 +260,21 @@ For example, the `dev` environment is defined in the following 3 locations:
 ![20](../images/github-action-09.jpg)
 
   :memo: By default the pipeline is configured to use the GitHub hosted runner image `ubuntu-latest`. If you want to use self-hosted runners, replace `runs-on: ubuntu-latest` with your self-hosted runners for each job in the workflow YAML file. Details about self-hosted runners can be found in the GitHub documentation [Using self-hosted runners in a workflow](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/use-in-a-workflow).
+
+#### 8.6. Configure the Azure oAuth token handling for each discovery job (Optional)
+
+By default, the environment discovery job obtains a single static Azure oAuth token at the start of the discovery and uses it for all API calls. This speeds up the discovery and is more efficient when the Azure environment is not too large. In a large environment, the static token may expire before the discovery completes. Only in this case, consider setting the `useStaticToken` input to `false` for the discovery job, so a new token is retrieved before each API call. i.e.
+
+```yaml
+      - name: Discovery
+        uses: ./.github/actions/templates/policyDocDiscovery
+        with:
+          topLevelManagementGroupName: 'contoso-dev'
+          environment: 'dev'
+          buildArtifactName: 'policy_doc_dev'
+          azPolicyLensModuleVersion: ${{ needs.job_call_initiation.outputs.azPolicyLensModuleVersion }}
+          useStaticToken: false
+```
 
 ### 9. Commit and push the changes to the GitHub repository
 

@@ -21,7 +21,7 @@ Perform Azure environment discovery and collect required data for the Policy Doc
 
 ```
 Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName <string>
- -Token <string> -AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>
+ [-Token <string>] -AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>
  -EncryptionKey <string> -EncryptionIV <string> [-OutputFileDirectory <string>]
  [-OutputFileBaseName <string>] [<CommonParameters>]
 ```
@@ -30,7 +30,7 @@ Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName <string>
 
 ```
 Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName <string>
- -Token <string> -AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>
+ [-Token <string>] -AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>
  -EncryptionKeyFilePath <string> [-OutputFileDirectory <string>] [-OutputFileBaseName <string>]
  [<CommonParameters>]
 ```
@@ -39,7 +39,7 @@ Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName <string>
 
 ```
 Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName <string>
- -Token <string> -AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>
+ [-Token <string>] -AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>
  [-OutputFileDirectory <string>] [-OutputFileBaseName <string>] [<CommonParameters>]
 ```
 
@@ -49,6 +49,9 @@ Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName <string>
 
 Perform Azure environment discovery and collect required data for the Policy Documentation.
 It get all relevant policy resources and management group hierarchy based on a management group scope.
+
+If the `-Token` parameter is specified, the same static token is used for all API calls. This speeds up the discovery and is more efficient when the Azure environment is not too large.
+If the `-Token` parameter is not specified, a token is retrieved from the current Az PowerShell context using `Get-AzAccessToken` before each API call. This requires the Az.Accounts module and an authenticated session (i.e. `Connect-AzAccount`). Only consider this option when working in a large environment, where a static token may expire before the discovery completes.
 
 ## EXAMPLES
 
@@ -82,6 +85,13 @@ PS C:\> $token = ConvertFrom-SecureString (Get-AzAccessToken -ResourceUrl 'https
 PS C:\> Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName 'MyManagementGroup' -OutputFileDirectory 'C:\Temp\' -OutputFileBaseName 'output' -EncryptionKeyFilePath 'C:\temp\EncryptionKey.json' -Token $token -AdditionalBuiltInPolicyMetadataConfig $additionalBuiltInPolicyMetadataConfig
 
 Perform environment discovery and store the data in an output file 'C:\Temp\output.zip', with additional built-in policy metadata defined in the $additionalBuiltInPolicyMetadataConfig and encrypted using the AES encryption key file 'C:\temp\EncryptionKey.json'.
+
+### Example 5 - Perform environment discovery in a large environment without a static token.
+
+PS C:\> Connect-AzAccount
+PS C:\> Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName 'MyManagementGroup' -OutputFileDirectory 'C:\Temp\' -OutputFileBaseName 'output' -EncryptionKeyFilePath 'C:\temp\EncryptionKey.json' -AdditionalBuiltInPolicyMetadataConfig $additionalBuiltInPolicyMetadataConfig
+
+The `-Token` parameter is not specified, so a token is retrieved from the current Az PowerShell context using `Get-AzAccessToken` before each API call. This prevents token expiry during long running discoveries in large environments.
 
 ## PARAMETERS
 
@@ -238,7 +248,9 @@ HelpMessage: ''
 
 ### -Token
 
-The Azure OAuth token for accessing 'https://management.azure.com/'. This is required to invoke the Azure Resource Graph query via it's REST API.
+The Azure OAuth token for accessing 'https://management.azure.com/'. It is used to invoke the Azure Resource Graph query via it's REST API.
+Passing a static token is recommended, because it speeds up the discovery and is more efficient when the Azure environment is not too large.
+If not specified, a token is retrieved using `Get-AzAccessToken` from the Az.Accounts module before each API call. This requires an authenticated Az PowerShell session. Only consider omitting this parameter in a large environment, where a static token may expire before the discovery completes.
 
 ```yaml
 Type: System.String
@@ -248,19 +260,19 @@ Aliases: []
 ParameterSets:
 - Name: EncryptionViaKeyFile
   Position: Named
-  IsRequired: true
+  IsRequired: false
   ValueFromPipeline: false
   ValueFromPipelineByPropertyName: false
   ValueFromRemainingArguments: false
 - Name: EncryptionViaKeyText
   Position: Named
-  IsRequired: true
+  IsRequired: false
   ValueFromPipeline: false
   ValueFromPipelineByPropertyName: false
   ValueFromRemainingArguments: false
 - Name: NoEncryption
   Position: Named
-  IsRequired: true
+  IsRequired: false
   ValueFromPipeline: false
   ValueFromPipelineByPropertyName: false
   ValueFromRemainingArguments: false
@@ -318,6 +330,8 @@ This cmdlet supports the common parameters: -Debug, -ErrorAction, -ErrorVariable
 The Output file path.
 
 ## NOTES
+
+The AzPolicyLens.Discovery module requires the Az.Accounts module version 2.2.0 or later.
 
 ## RELATED LINKS
 

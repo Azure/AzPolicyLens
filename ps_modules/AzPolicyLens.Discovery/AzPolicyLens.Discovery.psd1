@@ -4,7 +4,7 @@
   RootModule        = 'AzPolicyLens.Discovery.psm1'
 
   # Version number of this module.
-  ModuleVersion     = '2.3.3'
+  ModuleVersion     = '3.0.0'
 
   # Supported PSEditions
   # CompatiblePSEditions = @()
@@ -43,7 +43,10 @@
   # ProcessorArchitecture = ''
 
   # Modules that must be imported into the global environment prior to importing this module
-  RequiredModules   = @()
+  # Get-AzAccessToken was introduced in Az.Accounts 2.2.0
+  RequiredModules   = @(
+    @{ ModuleName = 'Az.Accounts'; ModuleVersion = '2.2.0' }
+  )
 
   # Assemblies that must be loaded prior to importing this module
   # RequiredAssemblies = @()
@@ -108,8 +111,8 @@
       # IconUri = ''
 
       # ReleaseNotes of this module
-      ReleaseNotes = '2.3.3 - July 2026
-Version 2.3.3 Release
+      ReleaseNotes = '3.0.0 - December 2026
+Version 3.0.0 Release
 '
 
       # Prerelease string of this module

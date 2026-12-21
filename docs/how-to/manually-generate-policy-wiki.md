@@ -6,7 +6,7 @@ This document provides instructions on how to manually generate a policy wiki wi
 
 ### Azure CLI or Az PowerShell Module
 
-You will need to generate the Azure oAuth token for the wiki generation process. You can use either the Azure CLI or the Az PowerShell module.
+You will need to sign in to Azure and generate the Azure oAuth token for the environment discovery process. You can use either the Azure CLI or the Az PowerShell module. When working in a large environment, the Az PowerShell module also allows the `Invoke-AzplEnvironmentDiscovery` cmdlet to retrieve a new token before each API call (see step 4).
 
 ### AzPolicyLens PowerShell Modules
 
@@ -51,7 +51,9 @@ You will need Git installed on your machine to clone the wiki repository.
      Connect-AzAccount
      ```
 
-4. **Generate Azure oAuth Token**
+4. **Generate Azure oAuth Token (Recommended)**
+
+   Passing a single static token to the environment discovery speeds up the discovery and is more efficient when the Azure environment is not too large. In a large environment, the static token may expire before the discovery completes. Only in this case, consider skipping this step when using the Az PowerShell module. `Invoke-AzplEnvironmentDiscovery` then retrieves a token from the current Az PowerShell session using `Get-AzAccessToken` before each API call.
 
    - Using Azure CLI:
      ```powershell
@@ -166,11 +168,13 @@ You will need Git installed on your machine to clone the wiki repository.
   ```powershell
     $DiscoveryParams = @{
       TopLevelManagementGroupName = $mg
-      Token = $token
       EncryptionKeyFilePath = $encryptionFilePath #Optional
       OutputFileDirectory = $discoveryFileDirectory
       OutputFileBaseName = $discoveryFileBaseName #Optional
       additionalBuiltInPolicyMetadataConfig = $additionalBuiltInPolicyMetadataConfig #Optional
+    }
+    if ($token) {
+      $DiscoveryParams.Add('Token', $token) #Omit only in large environments, see step 4
     }
     Invoke-AzplEnvironmentDiscovery @DiscoveryParams
   ```

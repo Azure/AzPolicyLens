@@ -20,7 +20,10 @@ param (
 
   [parameter(Mandatory = $true, HelpMessage = 'Zip Export file path')]
   [ValidateNotNullOrEmpty()]
-  [string]$OutputFilePath
+  [string]$OutputFilePath,
+
+  [parameter(Mandatory = $false, HelpMessage = 'Pass a single static token to the discovery, which is faster and more efficient. Set to $false only in large environments, so a token is retrieved before each API call.')]
+  [bool]$UseStaticToken = $true
 )
 
 Import-Module AzPolicyLens.Discovery -ErrorAction Stop
@@ -108,15 +111,16 @@ if (-not (Test-Path -Path $OutputFolder)) {
 }
 
 #perform discovery and output the result to an encrypted file using the provided AES key and IV
-Write-Verbose "Getting Azure oAuth token." -Verbose
-$token = ConvertFrom-SecureString (Get-AzAccessToken -ResourceUrl 'https://management.azure.com/').token -AsPlainText
-
 Write-Output "Starting environment discovery for top-level Management Group '$TopLevelManagementGroupName'."
 $DiscoveryParams = @{
   TopLevelManagementGroupName = $TopLevelManagementGroupName
-  Token                       = $token
   OutputFileDirectory         = $OutputFolder
   OutputFileBaseName          = $discoveryFileBaseName
+}
+if ($UseStaticToken) {
+  Write-Verbose "Getting Azure oAuth token." -Verbose
+  $token = ConvertFrom-SecureString (Get-AzAccessToken -ResourceUrl 'https://management.azure.com/').token -AsPlainText
+  $DiscoveryParams.Add('Token', $token)
 }
 if ($additionalBuiltInPolicyMetadataConfigs.Count -gt 0) {
   $DiscoveryParams.Add('additionalBuiltInPolicyMetadataConfig', $additionalBuiltInPolicyMetadataConfigs)

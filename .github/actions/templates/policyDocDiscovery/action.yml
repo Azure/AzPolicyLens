@@ -19,6 +19,13 @@ inputs:
   azPolicyLensModuleVersion:
     description: 'The version of the AzPolicyLens.Discovery module to use. Defaults to latest if not specified.'
     required: false
+  useStaticToken:
+    description:
+      'Pass a single static Azure access token to the discovery, which is
+      faster and more efficient. Set to false only in large environments to
+      retrieve a token before each API call. Defaults to true.'
+    required: false
+    default: 'true'
 runs:
   using: 'composite'
   steps:
@@ -64,6 +71,7 @@ runs:
           env.policyDocAdditionalBuiltInPolicyMetadataConfigFilePath }}'
           -OutputFilePath '${{ runner.temp }}/${{ inputs.buildArtifactName
           }}/${{ env.environmentDiscoveryFileName }}'
+          -UseStaticToken:$${{ inputs.useStaticToken }}
         azPSVersion: ${{ inputs.preferredAzurePowerShellVersion || 'latest' }}
     - name: 'Publish Artifact'
       uses: actions/upload-artifact@v7

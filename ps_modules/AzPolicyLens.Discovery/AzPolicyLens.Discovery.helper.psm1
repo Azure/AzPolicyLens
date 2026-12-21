@@ -13,6 +13,33 @@ function getCurrentUTCString {
   "$([DateTime]::UtcNow.ToString('u')) UTC"
 }
 
+#when empty, Get-AzAccessToken is called per request (it serves the cached token and renews it near expiry)
+$script:AzplStaticToken = $null
+
+#function to set or clear the static token used by invokeARGQueryREST
+function setStaticToken {
+  [CmdletBinding()]
+  param (
+    [parameter(Mandatory = $false)]
+    [string]$Token
+  )
+  $script:AzplStaticToken = $Token
+}
+
+#function to get an Azure Resource Manager access token from the current Az PowerShell context
+function getAzAccessTokenString {
+  [CmdletBinding()]
+  [OutputType([string])]
+  param ()
+  $accessToken = (Get-AzAccessToken -ResourceUrl 'https://management.azure.com/' -ErrorAction Stop).Token
+  #Az.Accounts 5.0+ returns a SecureString, older versions return plain text
+  if ($accessToken -is [securestring]) {
+    ConvertFrom-SecureString -SecureString $accessToken -AsPlainText
+  } else {
+    $accessToken
+  }
+}
+
 
 #function to generate AES key and IV
 function newAesKey {
@@ -227,9 +254,6 @@ function invokeARGQueryREST {
     [parameter(Mandatory = $false)]
     [int]$skip = 0,
 
-    [parameter(Mandatory = $true)]
-    [string]$token,
-
     [parameter(Mandatory = $false)]
     [ValidateRange(30, 600)]
     [int]$timeoutSeconds = 300,
@@ -247,8 +271,7 @@ function invokeARGQueryREST {
 
   # Build request headers
   $headers = @{
-    'Authorization' = "Bearer $token"
-    'Content-Type'  = 'application/json'
+    'Content-Type' = 'application/json'
   }
 
   # Initialize collections for all results
@@ -300,6 +323,8 @@ function invokeARGQueryREST {
         $skipToken = $null
         $retryCount++
         Write-Verbose "[$(getCurrentUTCString)]: Attempt $retryCount/$maxRetries (Page $pageNumber)"
+        $accessToken = $script:AzplStaticToken ? $script:AzplStaticToken : (getAzAccessTokenString)
+        $headers['Authorization'] = "Bearer $accessToken"
 
         $response = Invoke-WebRequest -Uri $uri -Method POST -Headers $headers -Body $jsonBody -TimeoutSec $timeoutSeconds
 
@@ -391,6 +416,32 @@ function invokeARGQueryREST {
   return $allResults
 }
 
+#function to get the effective policy definition and initiative version
+function getEffectivePolicyVersion {
+  [CmdletBinding()]
+  param (
+    [parameter(Mandatory = $true)]
+    [AllowEmptyString()]
+    [string]$requiredVersion,
+
+    [parameter(Mandatory = $true)]
+    [AllowNull()]
+    [AllowEmptyCollection()]
+    [string[]]$availableVersions
+  )
+
+  if (-not $requiredVersion -or -not $availableVersions) {
+    return $null
+  }
+  #compare required version (i.e. '1.*.*') with available versions (i.e. ['1.0.1', '1.1.0', '1.2.0', '1.3.0', '2.0.0'])
+  # The latest version matching the required version will be returned
+  $matchingVersions = $availableVersions | Where-Object { $_ -like $requiredVersion }
+  if ($matchingVersions) {
+    #sort numerically ignoring suffixes such as '-preview', on a tie prefer the version without a suffix
+    return $matchingVersions | Sort-Object -Property { [version]($_ -replace '-.*$') }, { $_ -notmatch '-' } -Descending | Select-Object -First 1
+  }
+  return $null
+}
 #function to get Policy resources using Azure Resource Graph
 function getPolicyResources {
   [CmdletBinding()]
@@ -404,15 +455,10 @@ function getPolicyResources {
     [string]$ResourceType,
 
     [parameter(ParameterSetName = 'byManagementGroupHierarchy', Mandatory = $true, HelpMessage = "Specify the resource Id of management group at the top of the hierarchy.")]
-    [string]$ManagementGroupName,
-
-    [parameter(Mandatory = $true, HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. This is required to invoke the Azure Resource Graph query via it's REST API.")]
-    [ValidateNotNullOrEmpty()]
-    [string]$Token
+    [string]$ManagementGroupName
   )
   $searchParams = @{
     scopeType = 'tenant'
-    token     = $Token
   }
   if ($PSCmdlet.ParameterSetName -eq 'byId') {
     #convert multiple resourceIds to string
@@ -451,20 +497,24 @@ function getAllPolicyResources {
   [OutputType([Hashtable])]
   param (
     [parameter(Mandatory = $true)][string]$ManagementGroupName,
-    [parameter(Mandatory = $true)][string]$Token,
     [parameter(Mandatory = $false)][BuiltInSecurityControlConfig[]]$additionalBuiltInPolicyMetadataConfig
   )
   $initiativeResourceIdRegex = '(?im)\/providers\/microsoft\.authorization\/policysetdefinitions\/'
   $definitionResourceIdRegex = '(?im)\/providers\/microsoft\.authorization\/policydefinitions\/'
   $policyMetadataResourceIdRegex = '(?im)^\/providers\/microsoft\.policyinsights\/policyMetadata\/'
   $builtInDefinitionResourceIdRegex = '(?im)^\/providers\/microsoft\.authorization\/policydefinitions\/'
+  $builtInInitiativeResourceIdRegex = '(?im)^\/providers\/microsoft\.authorization\/policysetdefinitions\/'
   $initiativeResourceIds = @()
   $definitionResourceIds = @()
   $assignmentResourceIds = @()
   $builtInDefinitionInUnassignedInitiativeResourceIds = @()
+  $builtInInitiativeVersionResourceIds = @()
+  $builtInDefinitionVersionResourceIds = @()
+  $builInInitiativeVersions = @()
+  $builInDefinitionVersions = @()
   $policyMetadataResourceIds = @()
   Write-Verbose "[$(getCurrentUTCString)]: Getting all policy Assignments under management group '$ManagementGroupName'."
-  $assignments = getPolicyResources -ResourceType assignment -ManagementGroupName $ManagementGroupName -Token $Token
+  $assignments = getPolicyResources -ResourceType assignment -ManagementGroupName $ManagementGroupName
   Write-Verbose "[$(getCurrentUTCString)]: Found $($assignments.Count) policy assignments under management group '$ManagementGroupName'."
 
   #Get all assigned initiatives and definitions
@@ -519,7 +569,7 @@ nonCompliantCount,
 conflictCount,
 exemptCount
 "@
-  $assignmentCompliance = invokeARGQueryREST -ScopeType 'managementGroup' -Scope $ManagementGroupName -Query $assignmentComplianceQuery -token $Token
+  $assignmentCompliance = invokeARGQueryREST -ScopeType 'managementGroup' -Scope $ManagementGroupName -Query $assignmentComplianceQuery
 
   #Get all policy initiatives and definitions
   $initiatives = @()
@@ -531,7 +581,7 @@ exemptCount
     $assignedInitiativeResourceId = $arrAssignedInitiativeResourceId -join ','
     $assignedInitiativeResourceId = $assignedInitiativeResourceId.ToLower()
     $assignedInitiativeQuery = "policyresources | where id in~ ($assignedInitiativeResourceId) | extend isInUse = 'true'"
-    $initiatives += invokeARGQueryREST -ScopeType 'tenant' -Query $assignedInitiativeQuery -token $Token
+    $initiatives += invokeARGQueryREST -ScopeType 'tenant' -Query $assignedInitiativeQuery
   }
 
   #get all the member policy definitions and used built-in policy metadata from all the assigned initiatives
@@ -564,7 +614,7 @@ exemptCount
   $strInitiativeResourceId = $strInitiativeResourceId.ToLower()
   $unassignedCustomInitiativesQuery = "policyresources | where type =~ 'microsoft.authorization/policysetdefinitions'| where properties.policyType =~ 'custom'| where id !in~ ($strInitiativeResourceId) | extend isInUse = 'false'"
 
-  $unassignedCustomInitiatives = invokeARGQueryREST -scopeType 'managementGroup' -scope $ManagementGroupName -query $unassignedCustomInitiativesQuery -token $Token
+  $unassignedCustomInitiatives = invokeARGQueryREST -scopeType 'managementGroup' -scope $ManagementGroupName -query $unassignedCustomInitiativesQuery
 
   #get all the built-in member policy definitions and used built-in policy metadata from all the unassigned initiatives
   foreach ($initiative in $unassignedCustomInitiatives) {
@@ -595,7 +645,7 @@ exemptCount
     $inUsePolicyMetadataResourceId = $arrInUsePolicyMetadataResourceIds -join ','
     $inUsePolicyMetadataResourceId = $inUsePolicyMetadataResourceId.ToLower()
     $inUsePolicyMetadataQuery = "policyresources | where tolower(id) in ($inUsePolicyMetadataResourceId) | extend isInUse = 'true', framework = 'tbd'"
-    $policyMetadata = invokeARGQueryREST -scopeType tenant -query $inUsePolicyMetadataQuery -token $Token
+    $policyMetadata = invokeARGQueryREST -scopeType tenant -query $inUsePolicyMetadataQuery
   } else {
     $policyMetadata = @()
   }
@@ -603,7 +653,7 @@ exemptCount
   if ($additionalBuiltInPolicyMetadataConfig) {
     foreach ($config in $additionalBuiltInPolicyMetadataConfig) {
       $additionalPolicyMetadataQuery = "policyresources | where type =~ 'microsoft.policyinsights/policymetadata' | where name matches regex @'$($config.policyMetadataNameRegex)' | extend IsInUse = 'false', framework = '$($config.framework)'"
-      $additionalPolicyMetadata = invokeARGQueryREST -scopeType 'tenant' -query $additionalPolicyMetadataQuery -token $Token
+      $additionalPolicyMetadata = invokeARGQueryREST -scopeType 'tenant' -query $additionalPolicyMetadataQuery
 
       #Add result to $policyMetadata if it's not already present
       $additionalPolicyMetadataCount = 0
@@ -642,13 +692,13 @@ exemptCount
     $assignedDefinitionResourceId = $arrAssignedDefinitionsResourceId -join ','
     $assignedDefinitionResourceId = $assignedDefinitionResourceId.ToLower()
     $assignedDefinitionsQuery = "policyresources | where id in~ ($assignedDefinitionResourceId) | extend isInUse = 'true'"
-    $definitions += invokeARGQueryREST -scopeType 'tenant' -query $assignedDefinitionsQuery -token $Token
+    $definitions += invokeARGQueryREST -scopeType 'tenant' -query $assignedDefinitionsQuery
   } else {
     $definitions = @()
   }
 
   if ($builtInDefinitionInUnassignedInitiativeResourceIds.count -gt 0) {
-    $builtInDefinitionInUnassignedInitiative = getPolicyResources -ResourceIds $builtInDefinitionInUnassignedInitiativeResourceIds -Token $Token
+    $builtInDefinitionInUnassignedInitiative = getPolicyResources -ResourceIds $builtInDefinitionInUnassignedInitiativeResourceIds
   } else {
     $builtInDefinitionInUnassignedInitiative = @()
   }
@@ -661,10 +711,10 @@ exemptCount
   $strDefinitionResourceId = $strDefinitionResourceId.ToLower()
   $unassignedCustomDefinitionsQuery = "policyresources | where type =~ 'microsoft.authorization/policydefinitions'| where properties.policyType =~ 'custom'| where id !in~ ($strDefinitionResourceId) | extend isInUse = 'false'"
 
-  $unassignedCustomDefinitions = invokeARGQueryREST -scopeType 'managementGroup' -scope $ManagementGroupName -query $unassignedCustomDefinitionsQuery -token $Token
+  $unassignedCustomDefinitions = invokeARGQueryREST -scopeType 'managementGroup' -scope $ManagementGroupName -query $unassignedCustomDefinitionsQuery
 
   #find policy exemptions created for the assignments
-  $policyExemptions = getPolicyExemptions -policyAssignmentResourceIds $assignments.id -token $Token
+  $policyExemptions = getPolicyExemptions -policyAssignmentResourceIds $assignments.id
 
   #get compliance percentage for each subscription
   $subscriptionComplianceQuery = @"
@@ -687,7 +737,7 @@ exemptCount = sumif(counts, max_stateWeight == 50) by subscriptionId
 complianceState = iff(overallStateWeight == 300, 'noncompliant', iff(overallStateWeight == 200, 'compliant', iff(overallStateWeight == 100, 'conflict', iff(overallStateWeight == 50, 'exempt', 'notstarted')))),
 compliancePercentage, compliantCount, nonCompliantCount, conflictCount, exemptCount
 "@
-  $subscriptionComplianceSummary = invokeARGQueryREST -scopeType 'managementGroup' -scope $ManagementGroupName -query $subscriptionComplianceQuery -token $Token
+  $subscriptionComplianceSummary = invokeARGQueryREST -scopeType 'managementGroup' -scope $ManagementGroupName -query $subscriptionComplianceQuery
 
   #get compliance summary by initiative policyDefinitionGroupName
   $complianceSummaryByInitiativePolicyDefinitionGroupQuery = @"
@@ -712,7 +762,7 @@ exemptCount = sumif(counts, max_stateWeight == 50) by tostring(policyDefinitionG
 | project policyDefinitionGroupName, policyDefinitionReferenceId, policyDefinitionId, policyAssignmentId, subscriptionId, compliantCount, nonCompliantCount, conflictCount, exemptCount
 "@
 
-  $complianceSummaryByPolicyDefinitionGroup = invokeARGQueryREST  -scopeType 'managementGroup' -scope $ManagementGroupName -query $complianceSummaryByInitiativePolicyDefinitionGroupQuery -token $Token
+  $complianceSummaryByPolicyDefinitionGroup = invokeARGQueryREST  -scopeType 'managementGroup' -scope $ManagementGroupName -query $complianceSummaryByInitiativePolicyDefinitionGroupQuery
   $allInitiatives = $($initiatives; $unassignedCustomInitiatives)
   $allDefinitions = $($definitions; $unassignedCustomDefinitions)
   #look up policy metadata resource id for each item in $complianceSummaryByPolicyDefinitionGroup
@@ -725,11 +775,78 @@ exemptCount = sumif(counts, max_stateWeight == 50) by tostring(policyDefinitionG
 
     $item | Add-Member -MemberType NoteProperty -Name policyMetadataId -Value $policyMetadataId
   }
+
+  #Go through all the assignment, if a built-in policy definition or initiative is used, get its effective version
+  foreach ($assignment in $assignments) {
+    if ($assignment.properties.policyDefinitionId -match $builtInInitiativeResourceIdRegex) {
+      $initiative = $allInitiatives | Where-Object { $_.id -ieq $assignment.properties.policyDefinitionId }
+      Write-Verbose "[$(getCurrentUTCString)]: Check versions for the built-in initiative $($initiative.id) used in assignment $($assignment.name)."
+      $latestInitiativeVersion = $initiative.properties.version
+      $availableVersions = $initiative.properties.versions
+      $effectiveVersion = getEffectivePolicyVersion -requiredVersion $assignment.properties.definitionVersion -availableVersions $availableVersions
+      if ($effectiveVersion -and $effectiveVersion -ne $latestInitiativeVersion) {
+        #Add the policy initiative version resource Id to the array first then retrieve all of them later
+        $builtInInitiativeVersionResourceIds += "'{0}/versions/{1}'" -f $initiative.id, $effectiveVersion
+      }
+    } elseif ($assignment.properties.policyDefinitionId -match $builtInDefinitionResourceIdRegex) {
+      $definition = $allDefinitions | Where-Object { $_.id -ieq $assignment.properties.policyDefinitionId }
+      Write-Verbose "[$(getCurrentUTCString)]: Check versions for the built-in definition $($definition.id) used in assignment $($assignment.name)."
+      $latestDefinitionVersion = $definition.properties.version
+      $availableVersions = $definition.properties.versions
+      $effectiveVersion = getEffectivePolicyVersion -requiredVersion $assignment.properties.definitionVersion -availableVersions $availableVersions
+      if ($effectiveVersion -and $effectiveVersion -ne $latestDefinitionVersion) {
+        #Add the policy definition version resource Id to the array first then retrieve all of them later
+        $builtInDefinitionVersionResourceIds += "'{0}/versions/{1}'" -f $definition.id, $effectiveVersion
+      }
+    }
+  }
+  #go through member policies in all the initiatives, identify if any of them are built-in definitions and need version checks
+  $definitionsForVersionCheck = $($allDefinitions; $builtInDefinitionInUnassignedInitiative)
+  foreach ($initiative in $allInitiatives) {
+    Write-Verbose "[$(getCurrentUTCString)]: Check initiative $($initiative.id) for built-in policy definitions that need version checks."
+    foreach ($policy in $initiative.properties.policyDefinitions) {
+      if ($policy.policyDefinitionId -match $builtInDefinitionResourceIdRegex) {
+        $definition = $definitionsForVersionCheck | Where-Object { $_.id -ieq $policy.policyDefinitionId } | Select-Object -First 1
+        Write-Verbose " - [$(getCurrentUTCString)]: Check versions for the built-in definition $($definition.id) used in initiative $($initiative.id)."
+        $latestDefinitionVersion = $definition.properties.version
+        $availableVersions = $definition.properties.versions
+        $effectiveVersion = getEffectivePolicyVersion -requiredVersion $policy.definitionVersion -availableVersions $availableVersions
+        if ($effectiveVersion -and $effectiveVersion -ne $latestDefinitionVersion) {
+          #Add the policy definition version resource Id to the array first then retrieve all of them later
+          $builtInDefinitionVersionResourceIds += "'{0}/versions/{1}'" -f $definition.id, $effectiveVersion
+        }
+      }
+    }
+  }
+
+  #Get built-in policy definition versions
+  if ($builtInDefinitionVersionResourceIds.Count -gt 0) {
+    $strBuiltInDefinitionVersionResourceId = $builtInDefinitionVersionResourceIds -join ','
+    $strBuiltInDefinitionVersionResourceId = $strBuiltInDefinitionVersionResourceId.ToLower()
+    $builtInDefinitionVersionsQuery = "policyresources | where type =~ 'microsoft.authorization/policydefinitions/versions' | where id in~ ($strBuiltInDefinitionVersionResourceId)"
+    Write-Verbose "[$(getCurrentUTCString)]: Built-in Definition Versions Query: $builtInDefinitionVersionsQuery"
+    $builtInDefinitionVersions += invokeARGQueryREST -Query $builtInDefinitionVersionsQuery -ScopeType 'tenant'
+  } else {
+    Write-Verbose "[$(getCurrentUTCString)]: No built-in definition versions to retrieve."
+  }
+  #Get built-in initiative versions
+  if ($builtInInitiativeVersionResourceIds.Count -gt 0) {
+    $strBuiltInInitiativeVersionResourceId = $builtInInitiativeVersionResourceIds -join ','
+    $strBuiltInInitiativeVersionResourceId = $strBuiltInInitiativeVersionResourceId.ToLower()
+    $builtInInitiativeVersionsQuery = "policyresources | where type =~ 'microsoft.authorization/policysetdefinitions/versions' | where id in~ ($strBuiltInInitiativeVersionResourceId)"
+    Write-Verbose "[$(getCurrentUTCString)]: Built-in Initiative Versions Query: $builtInInitiativeVersionsQuery"
+    $builtInInitiativeVersions += invokeARGQueryREST -Query $builtInInitiativeVersionsQuery -ScopeType 'tenant'
+  } else {
+    Write-Verbose "[$(getCurrentUTCString)]: No built-in initiative versions to retrieve."
+  }
+
   $policyResources = @{
     assignments                                   = $assignments
     initiatives                                   = $allInitiatives
     definitions                                   = $allDefinitions
     exemptions                                    = $policyExemptions
+    builtInDefinitionVersions                     = $builtInDefinitionVersions
+    builtInInitiativeVersions                     = $builtInInitiativeVersions
     policyMetadata                                = $policyMetadata
     #unassignedCustomInitiatives                   = $unassignedCustomInitiatives
     #unassignedCustomDefinitions                   = $unassignedCustomDefinitions
@@ -783,11 +900,7 @@ function getPolicyExemptions {
   [CmdletBinding()]
   [OutputType([System.Object[]])]
   param (
-    [parameter(Mandatory = $true)][string[]]$policyAssignmentResourceIds,
-
-    [parameter(Mandatory = $true, HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. This is required to invoke the Azure Resource Graph query via it's REST API.")]
-    [ValidateNotNullOrEmpty()]
-    [string]$Token
+    [parameter(Mandatory = $true)][string[]]$policyAssignmentResourceIds
   )
   $arrAssignmentId = @()
   foreach ($item in $policyAssignmentResourceIds) {
@@ -805,7 +918,6 @@ policyresources
   $searchParams = @{
     scopeType = 'tenant'
     query     = $query
-    token     = $Token
   }
   $result = invokeARGQueryREST @searchParams
   if ($result) {
@@ -822,11 +934,7 @@ function getRoleAssignments {
   [CmdletBinding()]
   [OutputType([System.Object[]])]
   param (
-    [parameter(Mandatory = $true)][string[]]$principalIds,
-
-    [parameter(Mandatory = $true, HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. This is required to invoke the Azure Resource Graph query via it's REST API.")]
-    [ValidateNotNullOrEmpty()]
-    [string]$Token
+    [parameter(Mandatory = $true)][string[]]$principalIds
   )
   $arrPrincipalId = @()
   foreach ($item in $principalIds) {
@@ -844,7 +952,6 @@ authorizationresources
   $searchParams = @{
     scopeType = 'tenant'
     query     = $query
-    token     = $Token
   }
   $result = invokeARGQueryREST @searchParams
   if (!$result) {
@@ -858,11 +965,7 @@ function getRoleDefinitions {
   [CmdletBinding()]
   [OutputType([System.Object[]])]
   param (
-    [parameter(Mandatory = $true)][string[]]$resourceIds,
-
-    [parameter(Mandatory = $true, HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. This is required to invoke the Azure Resource Graph query via it's REST API.")]
-    [ValidateNotNullOrEmpty()]
-    [string]$Token
+    [parameter(Mandatory = $true)][string[]]$resourceIds
   )
   $arrResourceId = @()
   foreach ($item in $resourceIds) {
@@ -881,7 +984,6 @@ authorizationresources
   $searchParams = @{
     scopeType = 'tenant'
     query     = $query
-    token     = $Token
   }
   $result = invokeARGQueryREST @searchParams
   if (!$result) {
@@ -895,11 +997,7 @@ function getManagementGroupHierarchy {
   [CmdletBinding()]
   [OutputType([System.Object[]])]
   param (
-    [parameter(Mandatory = $true)][string]$ManagementGroupName,
-
-    [parameter(Mandatory = $true, HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. This is required to invoke the Azure Resource Graph query via it's REST API.")]
-    [ValidateNotNullOrEmpty()]
-    [string]$Token
+    [parameter(Mandatory = $true)][string]$ManagementGroupName
   )
   $Query = @"
 resourcecontainers
@@ -912,7 +1010,7 @@ resourcecontainers
 | project id, name, displayName = properties.displayName, parentId, parentName, parentDisplayName, ancestors, tier
 | sort by tier asc
 "@
-  $result = invokeARGQueryREST -scopeType 'tenant' -query $Query -token $Token
+  $result = invokeARGQueryREST -scopeType 'tenant' -query $Query
   if (!$result) {
     $result = @()
   }
@@ -924,11 +1022,7 @@ function getSubscriptionsUnderManagementGroup {
   [CmdletBinding()]
   [OutputType([System.Object[]])]
   param (
-    [parameter(Mandatory = $true)][string]$ManagementGroupName,
-
-    [parameter(Mandatory = $true, HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. This is required to invoke the Azure Resource Graph query via it's REST API.")]
-    [ValidateNotNullOrEmpty()]
-    [string]$Token
+    [parameter(Mandatory = $true)][string]$ManagementGroupName
   )
   $Query = @"
 ResourceContainers
@@ -939,7 +1033,7 @@ ResourceContainers
 | project id, subscriptionId, name, tenantId, parentMgName = mgParent.name, tags, managementGroupAncestorsChain = properties.managementGroupAncestorsChain, quotaId = properties.subscriptionPolicies.quotaId, state = properties.state
 "@
 
-  $result = invokeARGQueryREST -scopeType 'managementGroup' -scope $ManagementGroupName -query $Query -token $Token
+  $result = invokeARGQueryREST -scopeType 'managementGroup' -scope $ManagementGroupName -query $Query
   if (!$result) {
     $result = @()
   }

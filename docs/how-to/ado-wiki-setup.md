@@ -51,7 +51,7 @@ For each instance of the Policy wiki you wish to create, you need to create a gi
 If you are using Microsoft hosted agents, there is no additional software requirement as the necessary tools are already installed. If you are using self-hosted agents, please ensure that the following software is installed:
 
 - PowerShell 7.2 or above
-- Azure CLI or Az PowerShell Module (for generating Azure oAuth token during the wiki generation process)
+- Az PowerShell Module (for authenticating to Azure and retrieving Azure oAuth tokens during the environment discovery process)
 - Git (for pushing the generated wiki content to the Azure DevOps Wiki repository)
 - AzPolicyTest PowerShell Module version 3.2.0 or later (for syntax validation of policy definitions and initiatives during the wiki generation process)
 
@@ -171,6 +171,16 @@ variables:
 ```
 
 :memo: By default the pipeline is configured to use the Microsoft hosted agent pool `ubuntu-latest`. If you want to use self-hosted agents, for each stage in the pipeline, change stage template parameter `vmImage: "${{ variables['defaultAgentPoolName'] }}"` to `poolName: "name-of-your-self-hosted-agent-pool"`. You can also define a new variable for the self-hosted agent pool name in the variables section and reference the variable in the stage template parameter.
+
+:memo: By default, the environment discovery stage obtains a single static Azure oAuth token at the start of the discovery and uses it for all API calls. This speeds up the discovery and is more efficient when the Azure environment is not too large. In a large environment, the static token may expire before the discovery completes. Only in this case, consider setting the `useStaticToken` parameter to `false` for the environment discovery stage template, so a new token is retrieved before each API call. i.e.
+
+```yaml
+  - template: ../templates/template-stage-policy-doc-environment-discovery.yml
+    parameters:
+      stageName: "discovery_${{ variables['devEnv'] }}"
+      # ...other parameters...
+      useStaticToken: false
+```
 
 ### 9. Create the Azure Pipeline in Azure DevOps
 

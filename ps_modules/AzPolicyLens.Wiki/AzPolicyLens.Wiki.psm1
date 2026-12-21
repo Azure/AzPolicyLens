@@ -102,7 +102,9 @@ Function Import-AzplEnvironmentDiscovery {
       subscriptions                                 = $hierarchyData.subscriptions
       assignments                                   = $policyAssignmentData.assignments
       initiatives                                   = $policyInitiativeData.initiatives
+      builtInInitiativeVersions                     = $policyInitiativeData.builtInInitiativeVersions
       definitions                                   = $policyDefinitionData.definitions
+      builtInDefinitionVersions                     = $policyDefinitionData.builtInDefinitionVersions
       exemptions                                    = $policyExemptionData.exemptions
       policyMetadata                                = $policyMetadataData.policyMetadata
       builtInDefinitionInUnAssignedCustomInitiative = $policyDefinitionData.builtInDefinitionInUnAssignedCustomInitiative
@@ -123,6 +125,8 @@ Function Import-AzplEnvironmentDiscovery {
     Write-Verbose "  - Assignments Count: $($AzplEnvironmentDetails.assignments.Count)" -Verbose
     Write-Verbose "  - Initiatives Count: $($AzplEnvironmentDetails.initiatives.Count)" -Verbose
     Write-Verbose "  - Definitions Count: $($AzplEnvironmentDetails.definitions.Count)" -Verbose
+    Write-Verbose "  - Old Versions of Built-in Definitions Count: $($AzplEnvironmentDetails.builtInDefinitionVersions.Count)" -Verbose
+    Write-Verbose "  - Old Versions of Built-in Initiative Count: $($AzplEnvironmentDetails.builtInInitiativeVersions.Count)" -Verbose
     Write-Verbose "  - Exemptions Count: $($AzplEnvironmentDetails.exemptions.Count)" -Verbose
     Write-Verbose "  - Policy Metadata Count: $($AzplEnvironmentDetails.policyMetadata.Count)" -Verbose
     Write-Verbose "  - Built-in Definition in Unassigned Custom Initiative Count: $($AzplEnvironmentDetails.builtInDefinitionInUnAssignedCustomInitiative.Count)" -Verbose

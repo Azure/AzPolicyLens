@@ -57,6 +57,11 @@ parameters:
   displayName: "AES Encryption Initialization Vector"
   type: string
 
+- name: useStaticToken
+  displayName: "Pass a single static Azure access token to the discovery. Set to false only in large environments to retrieve a token before each API call"
+  type: boolean
+  default: true
+
 stages:
   - stage: "${{ parameters.stageName }}"
     displayName: "${{ parameters.environmentName }} Discovery"
@@ -113,7 +118,8 @@ stages:
             scriptArguments:
               -TopLevelManagementGroupName '${{ parameters.topLevelManagementGroupName }}' `
               -AdditionalBuiltInPolicyMetadataConfigFilePath '${{ parameters.additionalBuiltInPolicyMetadataConfigFilePath }}' `
-              -OutputFilePath '$(Build.ArtifactStagingDirectory)/${{ parameters.buildArtifactName }}/$(policyDocDiscoveryFileName)'
+              -OutputFilePath '$(Build.ArtifactStagingDirectory)/${{ parameters.buildArtifactName }}/$(policyDocDiscoveryFileName)' `
+              -UseStaticToken:$${{ parameters.useStaticToken }}
         - task: PublishBuildArtifacts@1
           displayName: "Publish Artifact"
           inputs:
