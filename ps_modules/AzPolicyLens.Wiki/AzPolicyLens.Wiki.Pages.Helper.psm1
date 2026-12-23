@@ -1645,8 +1645,22 @@ function newPolicyAssignmentPage {
       $PageContent += "`n`n"
     }
     $PageContent += $(newMarkdownHeader -title "$markdownDefinitionDetailsTitle" -level 2 -caseStyle 'UpperCase')
+    if ($definition.properties.policyType -ieq 'builtin') {
+      $assignedDefVersion = $item.properties.definitionVersion
+      $assignedDefNotes = ":bulb: The ``Definition Version`` column shows the version pattern configured in the policy assignment for this built-in policy $definitionType. For more information, refer to the [Azure policy assignment structure documentation](https://learn.microsoft.com/en-us/azure/governance/policy/concepts/assignment-structure#policy-definition-id-and-version)."
+    } else {
+      $assignedDefVersion = '-'
+      $assignedDefNotes = ":bulb: The ``Definition Version`` column does not apply to custom policy $definitionType."
+    }
+    $assignedDefTableData = [ordered]@{
+      displayName       = "[$($definition.properties.displayName)]($definitionLink)"
+      definitionVersion = $assignedDefVersion
+    }
     $PageContent += "`n`n"
-    $PageContent += ":bookmark: $(ConvertToTitleCase -InputString $definitionType): [$($definition.properties.displayName)]($definitionLink)"
+    #$PageContent += ":bookmark: $(ConvertToTitleCase -InputString $definitionType): [$($definition.properties.displayName)]($definitionLink)"
+    $PageContent += newMarkdownTable -data $assignedDefTableData -Orientation 'Horizontal' -KeyFormatting @{ 'definitionVersion' = 'code' } -Alignment 'Center'
+    $PageContent += "`n`n"
+    $PageContent += $assignedDefNotes
     $PageContent += "`n`n"
 
     $PageContent += $(newMarkdownHeader -title "assignment parameter mapping" -level 3 -caseStyle 'TitleCase')
@@ -1728,6 +1742,7 @@ function newPolicyInitiativePage {
       #for basic page, only include the definitions that are directly assigned
       $allDefinitions = @($EnvironmentDiscoveryData.definitions)
     }
+
     $buildInitiativePageParams = @{
       WikiFileMapping = $WikiFileMapping
       OutputPath      = $OutputPath
@@ -1737,6 +1752,13 @@ function newPolicyInitiativePage {
       assignments     = $EnvironmentDiscoveryData.assignments
       PageStyle       = $PageStyle
       WikiStyle       = $WikiStyle
+    }
+    #check if any older versions for the initiative in the environment discovery data
+    if ($item.properties.policyType -ieq 'builtin') {
+      $olderVersion = $EnvironmentDiscoveryData.builtInInitiativeVersions | Where-Object { $_.id -imatch "^$($item.id)/versions/*" }
+      if ($olderVersion.count -gt 0) {
+        $buildInitiativePageParams.add('versions', $olderVersion)
+      }
     }
     if ($PSBoundParameters.ContainsKey('CustomSecurityControlFileConfig')) {
       $buildInitiativePageParams.add('CustomSecurityControlFileConfig', $CustomSecurityControlFileConfig)
@@ -1797,13 +1819,21 @@ function newPolicyDefinitionPage {
     $DefinitionFileNameMapping = getWikiPageFileName -ResourceId $item.id -wikiFileMapping $WikiFileMapping
     $OutputPath = $DefinitionFileNameMapping.FileParentDirectory
     $definitionPageContentParams = @{
-      definition      = $item
-      PageStyle       = $PageStyle
-      WikiStyle       = $WikiFileMapping.WikiStyle
-      initiatives     = $EnvironmentDiscoveryData.initiatives
-      assignments     = $EnvironmentDiscoveryData.assignments
-      WikiFileMapping = $WikiFileMapping
-      FromPath        = $OutputPath
+      definition         = $item
+      PageStyle          = $PageStyle
+      WikiStyle          = $WikiFileMapping.WikiStyle
+      initiatives        = $EnvironmentDiscoveryData.initiatives
+      initiativeVersions = $EnvironmentDiscoveryData.builtInInitiativeVersions
+      assignments        = $EnvironmentDiscoveryData.assignments
+      WikiFileMapping    = $WikiFileMapping
+      FromPath           = $OutputPath
+    }
+    #check if any older versions for the initiative in the environment discovery data
+    if ($item.properties.policyType -ieq 'builtin') {
+      $olderVersion = $EnvironmentDiscoveryData.builtInDefinitionVersions | Where-Object { $_.id -imatch "^$($item.id)/versions/*" }
+      if ($olderVersion.count -gt 0) {
+        $definitionPageContentParams.add('versions', $olderVersion)
+      }
     }
     $PageContent = buildPolicyDefinitionDetailedPageContent @definitionPageContentParams
 
