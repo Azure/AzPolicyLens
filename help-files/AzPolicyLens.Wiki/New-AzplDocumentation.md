@@ -27,7 +27,8 @@ The basic documentation is intended to be used by the customer of the Azure clou
 New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <string>
  -WikiStyle <string> -DiscoveryDataImportFilePath <string>
  [-ExemptionExpiresOnWarningDays <int>] [-ComplianceWarningPercentageThreshold <int>]
- [-CustomSecurityControlPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+ [-CustomSecurityControlPath <string>]
+ [-compareBuiltInDefinitionVersions <bool>] [-compareBuiltInInitiativeVersions <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ImportNoEncryption_Subscription
@@ -36,7 +37,8 @@ New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <strin
 New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <string>
  -WikiStyle <string> -DiscoveryDataImportFilePath <string> -SubscriptionIds <string[]>
  [-ExemptionExpiresOnWarningDays <int>] [-ComplianceWarningPercentageThreshold <int>]
- [-CustomSecurityControlPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+ [-CustomSecurityControlPath <string>]
+ [-compareBuiltInDefinitionVersions <bool>] [-compareBuiltInInitiativeVersions <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ImportNoEncryption_ManagementGroup
@@ -45,7 +47,8 @@ New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <strin
 New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <string>
  -WikiStyle <string> -DiscoveryDataImportFilePath <string> -childManagementGroupId <string>
  [-ExemptionExpiresOnWarningDays <int>] [-ComplianceWarningPercentageThreshold <int>]
- [-CustomSecurityControlPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+ [-CustomSecurityControlPath <string>]
+ [-compareBuiltInDefinitionVersions <bool>] [-compareBuiltInInitiativeVersions <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ImportEncryptionWithKeyFile
@@ -54,7 +57,8 @@ New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <strin
 New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <string>
  -WikiStyle <string> -DiscoveryDataImportFilePath <string> -EncryptionKeyFilePath <string>
  [-ExemptionExpiresOnWarningDays <int>] [-ComplianceWarningPercentageThreshold <int>]
- [-CustomSecurityControlPath <string>] [-WhatIf] [-Confirm] [<CommonParameters>]
+ [-CustomSecurityControlPath <string>]
+ [-compareBuiltInDefinitionVersions <bool>] [-compareBuiltInInitiativeVersions <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ImportEncryptionWithKeyFile_Subscription
@@ -64,7 +68,7 @@ New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <strin
  -WikiStyle <string> -DiscoveryDataImportFilePath <string> -EncryptionKeyFilePath <string>
  -SubscriptionIds <string[]> [-ExemptionExpiresOnWarningDays <int>]
  [-ComplianceWarningPercentageThreshold <int>] [-CustomSecurityControlPath <string>]
- [-WhatIf] [-Confirm] [<CommonParameters>]
+ [-compareBuiltInDefinitionVersions <bool>] [-compareBuiltInInitiativeVersions <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ImportEncryptionWithKeyFile_ManagementGroup
@@ -74,7 +78,7 @@ New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <strin
  -WikiStyle <string> -DiscoveryDataImportFilePath <string> -EncryptionKeyFilePath <string>
  -childManagementGroupId <string> [-ExemptionExpiresOnWarningDays <int>]
  [-ComplianceWarningPercentageThreshold <int>] [-CustomSecurityControlPath <string>]
- [-WhatIf] [-Confirm] [<CommonParameters>]
+ [-compareBuiltInDefinitionVersions <bool>] [-compareBuiltInInitiativeVersions <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ImportEncryptionWithKeyText
@@ -84,7 +88,7 @@ New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <strin
  -WikiStyle <string> -DiscoveryDataImportFilePath <string> -EncryptionKey <string>
  -EncryptionIV <string> [-ExemptionExpiresOnWarningDays <int>]
  [-ComplianceWarningPercentageThreshold <int>] [-CustomSecurityControlPath <string>]
- [-WhatIf] [-Confirm] [<CommonParameters>]
+ [-compareBuiltInDefinitionVersions <bool>] [-compareBuiltInInitiativeVersions <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ImportEncryptionWithKeyText_Subscription
@@ -94,7 +98,7 @@ New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <strin
  -WikiStyle <string> -DiscoveryDataImportFilePath <string> -EncryptionKey <string>
  -EncryptionIV <string> -SubscriptionIds <string[]> [-ExemptionExpiresOnWarningDays <int>]
  [-ComplianceWarningPercentageThreshold <int>] [-CustomSecurityControlPath <string>]
- [-WhatIf] [-Confirm] [<CommonParameters>]
+ [-compareBuiltInDefinitionVersions <bool>] [-compareBuiltInInitiativeVersions <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ### ImportEncryptionWithKeyText_ManagementGroup
@@ -104,7 +108,7 @@ New-AzplDocumentation -PageStyle <string> -BaseOutputPath <string> -Title <strin
  -WikiStyle <string> -DiscoveryDataImportFilePath <string> -EncryptionKey <string>
  -EncryptionIV <string> -childManagementGroupId <string> [-ExemptionExpiresOnWarningDays <int>]
  [-ComplianceWarningPercentageThreshold <int>] [-CustomSecurityControlPath <string>]
- [-WhatIf] [-Confirm] [<CommonParameters>]
+ [-compareBuiltInDefinitionVersions <bool>] [-compareBuiltInInitiativeVersions <bool>] [-WhatIf] [-Confirm] [<CommonParameters>]
 ```
 
 ## ALIASES
@@ -141,6 +145,13 @@ The discovery data is decrypted using the provided AES encryption key and IV.
 PS C:\> New-AzplDocumentation -PageStyle 'detailed' -BaseOutputPath 'C:\AzPolicyLens\Wiki' -Title 'Platform MG Documentation' -WikiStyle 'ado' -DiscoveryDataImportFilePath 'C:\AzPolicyLens\Wiki\Discovery.zip' -childManagementGroupId 'mg-platform'
 
 Generates the detailed Azure DevOps Wiki documentation scoped to the child management group `mg-platform` and all of its descendants, using unencrypted discovery data.
+
+### Example 5
+
+PS C:\> New-AzplDocumentation -PageStyle 'detailed' -BaseOutputPath 'C:\AzPolicyLens\Wiki' -Title 'My Azure Policy Detailed Documentation' -WikiStyle 'github' -DiscoveryDataImportFilePath 'C:\AzPolicyLens\Wiki\Discovery.zip' -compareBuiltInDefinitionVersions $true -compareBuiltInInitiativeVersions $true
+
+Generates the detailed GitHub Wiki documentation for the entire environment, and displays the differences between the older versions in use and the latest version for both built-in policy definitions and initiatives.
+Comparing initiative versions is disabled by default because it can take a long time for large initiatives.
 
 ## PARAMETERS
 
@@ -190,6 +201,48 @@ ParameterSets:
 - Name: ImportEncryptionWithKeyText_ManagementGroup
   Position: Named
   IsRequired: true
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -compareBuiltInDefinitionVersions
+
+Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages.
+
+```yaml
+Type: System.Boolean
+DefaultValue: True
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -compareBuiltInInitiativeVersions
+
+Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This is disabled by default because it can take a long time for large initiatives such as the regulatory compliance initiatives.
+
+```yaml
+Type: System.Boolean
+DefaultValue: False
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
   ValueFromPipeline: false
   ValueFromPipelineByPropertyName: false
   ValueFromRemainingArguments: false

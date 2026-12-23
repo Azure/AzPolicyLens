@@ -1,6 +1,6 @@
 ﻿---
 document type: module
-Help Version: 2.0.0
+Help Version: 3.0.0
 HelpInfoUri:
 Locale: en-AU
 Module Guid: 5f02c83b-9899-4b93-bdb8-2813835f4b1d

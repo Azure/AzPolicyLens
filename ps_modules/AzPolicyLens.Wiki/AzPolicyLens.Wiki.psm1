@@ -208,6 +208,12 @@ Function New-AzplDocumentation {
     [ValidateScript({ Test-Path $_ -PathType 'Container' })]
     [string]$CustomSecurityControlPath,
 
+    [parameter(Mandatory = $false, HelpMessage = 'Compare the older versions of the built-in policy definitions in use with the latest version and display the differences.')]
+    [bool]$compareBuiltInDefinitionVersions = $true,
+
+    [parameter(Mandatory = $false, HelpMessage = 'Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences. This can take a long time for large initiatives.')]
+    [bool]$compareBuiltInInitiativeVersions = $false,
+
     [parameter(Mandatory = $true, HelpMessage = 'File path for the Environment Data to import')]
     [ValidateScript({ Test-Path -Path $_ -PathType 'Leaf' })]
     [string]$DiscoveryDataImportFilePath,
@@ -296,14 +302,14 @@ Function New-AzplDocumentation {
 
   #Generate Markdown pages for policy definitions
   Write-Verbose "[$(getCurrentUTCString)]: Start Generating Markdown files for the $($EnvironmentDiscoveryData.definitions.count) policy definitions that have been discovered." -Verbose
-  $definitionPages = newPolicyDefinitionPage @detailedPagesCommonParams
+  $definitionPages = newPolicyDefinitionPage @detailedPagesCommonParams -compareBuiltInDefinitionVersions $compareBuiltInDefinitionVersions
 
   #Generate Markdown pages for policy initiatives
   Write-Verbose "[$(getCurrentUTCString)]: Start Generating Markdown files for the $($EnvironmentDiscoveryData.initiatives.count) policy initiatives that have been discovered." -Verbose
   if ($PSBoundParameters.ContainsKey('CustomSecurityControlPath')) {
-    $initiativePages = newPolicyInitiativePage @detailedPagesCommonParams -CustomSecurityControlFileConfig $CustomSecurityControlFileConfig
+    $initiativePages = newPolicyInitiativePage @detailedPagesCommonParams -CustomSecurityControlFileConfig $CustomSecurityControlFileConfig -compareBuiltInInitiativeVersions $compareBuiltInInitiativeVersions
   } else {
-    $initiativePages = newPolicyInitiativePage @detailedPagesCommonParams
+    $initiativePages = newPolicyInitiativePage @detailedPagesCommonParams -compareBuiltInInitiativeVersions $compareBuiltInInitiativeVersions
   }
 
   #Generate Markdown pages for policy assignments

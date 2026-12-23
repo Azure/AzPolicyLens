@@ -62,13 +62,18 @@ foreach ($key in $environmentConfig.wiki.keys) {
   } else {
     $wikiConfig.matrixSubscriptionIds = ''
   }
+  #optional settings, use the default values defined in the schema when they are not specified. The matrix values must be strings
+  $wikiConfig.matrixCompareBuiltInDefinitionVersions = "$($environmentConfig.wiki[$key].compareBuiltInDefinitionVersions ?? $true)".ToLower()
+  $wikiConfig.matrixCompareBuiltInInitiativeVersions = "$($environmentConfig.wiki[$key].compareBuiltInInitiativeVersions ?? $false)".ToLower()
   $wikis[$key] = $wikiConfig
 }
 
 $wikiCount = $wikis.keys.count
+$useStaticToken = "$($environmentConfig.useStaticToken ?? $true)".ToLower()
 
 #Create pipeline output variables
 Write-Output ('##vso[task.setVariable variable={0};isOutput=true]{1}' -f 'WikiCount', $wikiCount)
+Write-Output ('##vso[task.setVariable variable={0};isOutput=true]{1}' -f 'UseStaticToken', $useStaticToken)
 #Output Hashtable to ADO Pipeline as a Variable.
 Write-Output ('##vso[task.setVariable variable={0};isOutput=true]{1}' -f 'Wiki', ($wikis | ConvertTo-Json -Compress))
 #endregion

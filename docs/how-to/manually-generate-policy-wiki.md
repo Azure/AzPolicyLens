@@ -216,6 +216,8 @@ You will need Git installed on your machine to clone the wiki repository.
     WikiStyle = $wikiStyle
     PageStyle = $pageStyle
     CustomSecurityControlPath = $CustomSecurityControlPath #Remove this line if not using custom security controls
+    compareBuiltInDefinitionVersions = $true #Optional, default value is $true. Show the differences between the older versions of the built-in policy definitions in use and the latest version
+    compareBuiltInInitiativeVersions = $false #Optional, default value is $false. Same as above for built-in policy initiatives. This can take a long time for large initiatives
     EncryptionKeyFilePath = $encryptionFilePath #Optional, only if the discovery artifact is encrypted
   }
 

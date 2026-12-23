@@ -149,6 +149,8 @@ jobs:
           gitCommitMessage: 'Policy Documentation from commit ${{ github.sha }}'
           subscriptionIds: ${{ matrix.wiki.subscriptionIds }}
           childManagementGroupId: ${{ matrix.wiki.childManagementGroupId }}
+          compareBuiltInDefinitionVersions: ${{ matrix.wiki.compareBuiltInDefinitionVersions }}
+          compareBuiltInInitiativeVersions: ${{ matrix.wiki.compareBuiltInInitiativeVersions }}
           buildArtifactName: 'policy_doc_dev'
           azPolicyLensModuleVersion: ${{ needs.job_call_initiation.outputs.azPolicyLensModuleVersion }}
           aesEncryptionKey: ${{ secrets.ENCRYPTIONKEY }}
@@ -195,6 +197,8 @@ jobs:
           gitCommitMessage: 'Policy Documentation from commit ${{ github.sha }}'
           subscriptionIds: ${{ matrix.wiki.subscriptionIds }}
           childManagementGroupId: ${{ matrix.wiki.childManagementGroupId }}
+          compareBuiltInDefinitionVersions: ${{ matrix.wiki.compareBuiltInDefinitionVersions }}
+          compareBuiltInInitiativeVersions: ${{ matrix.wiki.compareBuiltInInitiativeVersions }}
           buildArtifactName: 'policy_doc_prod'
           azPolicyLensModuleVersion: ${{ needs.job_call_initiation.outputs.azPolicyLensModuleVersion }}
           aesEncryptionKey: ${{ secrets.ENCRYPTIONKEY }}

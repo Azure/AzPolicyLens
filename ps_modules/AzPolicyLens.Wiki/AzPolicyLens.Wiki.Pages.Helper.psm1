@@ -1715,7 +1715,10 @@ function newPolicyInitiativePage {
 
     [parameter(Mandatory = $true, HelpMessage = 'The page style (detailed for engineers or basic for customers).')]
     [ValidateSet('detailed', 'basic')]
-    [string]$PageStyle
+    [string]$PageStyle,
+
+    [parameter(Mandatory = $false, HelpMessage = 'Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences. This can take a long time for large initiatives.')]
+    [bool]$compareBuiltInInitiativeVersions = $false
   )
 
   $WikiStyle = $WikiFileMapping.WikiStyle
@@ -1744,14 +1747,15 @@ function newPolicyInitiativePage {
     }
 
     $buildInitiativePageParams = @{
-      WikiFileMapping = $WikiFileMapping
-      OutputPath      = $OutputPath
-      initiative      = $item
-      policyMetadata  = $EnvironmentDiscoveryData.policyMetadata
-      definitions     = $allDefinitions
-      assignments     = $EnvironmentDiscoveryData.assignments
-      PageStyle       = $PageStyle
-      WikiStyle       = $WikiStyle
+      WikiFileMapping                  = $WikiFileMapping
+      OutputPath                       = $OutputPath
+      initiative                       = $item
+      policyMetadata                   = $EnvironmentDiscoveryData.policyMetadata
+      definitions                      = $allDefinitions
+      assignments                      = $EnvironmentDiscoveryData.assignments
+      PageStyle                        = $PageStyle
+      WikiStyle                        = $WikiStyle
+      compareBuiltInInitiativeVersions = $compareBuiltInInitiativeVersions
     }
     #check if any older versions for the initiative in the environment discovery data
     if ($item.properties.policyType -ieq 'builtin') {
@@ -1793,7 +1797,10 @@ function newPolicyDefinitionPage {
 
     [parameter(Mandatory = $true, HelpMessage = 'The page style (detailed for engineers or basic for customers).')]
     [ValidateSet('detailed', 'basic')]
-    [string]$PageStyle
+    [string]$PageStyle,
+
+    [parameter(Mandatory = $false, HelpMessage = 'Compare the older versions of the built-in policy definitions in use with the latest version and display the differences.')]
+    [bool]$compareBuiltInDefinitionVersions = $true
   )
 
   $WikiStyle = $WikiFileMapping.WikiStyle
@@ -1819,14 +1826,16 @@ function newPolicyDefinitionPage {
     $DefinitionFileNameMapping = getWikiPageFileName -ResourceId $item.id -wikiFileMapping $WikiFileMapping
     $OutputPath = $DefinitionFileNameMapping.FileParentDirectory
     $definitionPageContentParams = @{
-      definition         = $item
-      PageStyle          = $PageStyle
-      WikiStyle          = $WikiFileMapping.WikiStyle
-      initiatives        = $EnvironmentDiscoveryData.initiatives
-      initiativeVersions = $EnvironmentDiscoveryData.builtInInitiativeVersions
-      assignments        = $EnvironmentDiscoveryData.assignments
-      WikiFileMapping    = $WikiFileMapping
-      FromPath           = $OutputPath
+      definition                       = $item
+      PageStyle                        = $PageStyle
+      WikiStyle                        = $WikiFileMapping.WikiStyle
+      initiatives                      = $EnvironmentDiscoveryData.initiatives
+      #the older versions do not exist in the discovery data exported by earlier versions of the AzPolicyLens.Discovery module
+      initiativeVersions               = @($EnvironmentDiscoveryData.builtInInitiativeVersions | Where-Object { $_ })
+      assignments                      = $EnvironmentDiscoveryData.assignments
+      WikiFileMapping                  = $WikiFileMapping
+      FromPath                         = $OutputPath
+      compareBuiltInDefinitionVersions = $compareBuiltInDefinitionVersions
     }
     #check if any older versions for the initiative in the environment discovery data
     if ($item.properties.policyType -ieq 'builtin') {

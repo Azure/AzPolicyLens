@@ -47,8 +47,8 @@ function buildPolicyDefinitionJson {
   )
   Write-Verbose "[$(getCurrentUTCString)]: Building JSON for policy definition '$($PolicyDefinition.name)'." -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
   $json = $PolicyDefinition | ConvertTo-Json -Depth 99
-  #tidy up
-  $json = RemoveNullPropertiesFromJson -JsonString $json -Recurse -RemoveEmptyArrays -RemoveEmptyStrings
+  #tidy up. Only remove the null properties, empty values are kept because they are significant (i.e. an empty default value makes a parameter optional)
+  $json = RemoveNullPropertiesFromJson -JsonString $json -Recurse
   $json
 }
 

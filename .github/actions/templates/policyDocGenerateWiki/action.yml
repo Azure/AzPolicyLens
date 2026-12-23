@@ -44,6 +44,21 @@ inputs:
       and its child resources will be included in the wiki generation. If not
       specified, policies assigned to all management groups and subscriptions in
       the environment will be included.'
+  compareBuiltInDefinitionVersions:
+    required: false
+    default: 'true'
+    description:
+      'Compare the older versions of the built-in policy definitions in use with
+      the latest version. Allowed values are "true" or "false". Requires the
+      AzPolicyLens.Wiki module version 3.0.0 or later.'
+  compareBuiltInInitiativeVersions:
+    required: false
+    default: 'false'
+    description:
+      'Compare the older versions of the built-in policy initiatives in use with
+      the latest version. This can take a long time for large initiatives.
+      Allowed values are "true" or "false". Requires the AzPolicyLens.Wiki
+      module version 3.0.0 or later.'
   buildArtifactName:
     required: true
     description: 'Pipeline build artifact name to get the environment discovery data from'
@@ -150,6 +165,8 @@ runs:
           ExemptionExpiresOnWarningDays = [int]${{ env.policyDocExemptionExpiresOnWarningDays }}
           ComplianceWarningPercentageThreshold = [int]${{ env.policyDocComplianceWarningPercentageThreshold }}
           customSecurityControlPath = '${{ env.policyDocCustomSecurityControlPath }}'
+          compareBuiltInDefinitionVersions = '${{ inputs.compareBuiltInDefinitionVersions }}'
+          compareBuiltInInitiativeVersions = '${{ inputs.compareBuiltInInitiativeVersions }}'
           Title = '${{ inputs.title }}'
         }
         ./scripts/generate-wiki-pages.ps1 @params

@@ -60,6 +60,14 @@ param (
   [ValidateScript({ Test-Path $_ -PathType 'Container' })]
   [string]$CustomSecurityControlPath,
 
+  [parameter(Mandatory = $false, HelpMessage = 'Compare the older versions of the built-in policy definitions in use with the latest version.')]
+  [ValidateSet('true', 'false')]
+  [string]$compareBuiltInDefinitionVersions = 'true',
+
+  [parameter(Mandatory = $false, HelpMessage = 'Compare the older versions of the built-in policy initiatives in use with the latest version. This can take a long time for large initiatives.')]
+  [ValidateSet('true', 'false')]
+  [string]$compareBuiltInInitiativeVersions = 'false',
+
   [parameter(Mandatory = $true, HelpMessage = 'The title of the wiki.')]
   [ValidateNotNullOrEmpty()]
   [string]$Title
@@ -252,6 +260,13 @@ if ($SubscriptionIds.length -gt 0) {
 if ($CustomSecurityControlPath.length -gt 0) {
   $param.add('CustomSecurityControlPath', $CustomSecurityControlPath)
   Write-Verbose "Custom security control path provided: '$CustomSecurityControlPath'." -Verbose
+}
+#The version comparison is not supported by the AzPolicyLens.Wiki module prior to version 3.0.0
+if ((Get-Command New-AzplDocumentation).Parameters.ContainsKey('compareBuiltInDefinitionVersions')) {
+  $param.add('compareBuiltInDefinitionVersions', [System.Convert]::ToBoolean($compareBuiltInDefinitionVersions))
+  $param.add('compareBuiltInInitiativeVersions', [System.Convert]::ToBoolean($compareBuiltInInitiativeVersions))
+} else {
+  Write-Warning "The installed AzPolicyLens.Wiki module does not support comparing built-in policy versions. The comparison settings are ignored. Version 3.0.0 or later is required."
 }
 Write-Verbose "Generating wiki pages with the following parameters:" -Verbose
 foreach ($key in $param.Keys) {

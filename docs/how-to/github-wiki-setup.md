@@ -121,6 +121,38 @@ To add the new wiki configurations to the pipeline, you will need to edit the [g
 
 Follow the steps from the [Managing Pipeline Configuration Files](./pipeline-configuration-file.md) page to update the `github-config.jsonc` file.
 
+The `github-config.jsonc` file also supports the following optional settings:
+
+| Setting | Defined for | Default value | Description |
+| :------ | :---------- | :------------ | :---------- |
+| `useStaticToken` | Each environment | `true` | Use a single static Azure access token for the environment discovery. Set it to `false` only for large environments, where the token may expire before the discovery completes. See [Configure the Azure oAuth token handling for each environment](#86-configure-the-azure-oauth-token-handling-for-each-environment-optional) for details. |
+| `compareBuiltInDefinitionVersions` | Each wiki | `true` | Display the differences between the older versions of the built-in policy definitions in use and the latest version on the policy definition pages. |
+| `compareBuiltInInitiativeVersions` | Each wiki | `false` | Display the differences between the older versions of the built-in policy initiatives in use and the latest version on the policy initiative pages. This can take a long time for large initiatives, such as the regulatory compliance initiatives. |
+
+For example:
+
+```jsonc
+{
+  "environment": {
+    "dev": {
+      "description": "Development environment for policy documentation",
+      "useStaticToken": true,
+      "wiki": {
+        "engineering": {
+          // ...other wiki settings...
+          "compareBuiltInDefinitionVersions": true,
+          "compareBuiltInInitiativeVersions": true
+        }
+      }
+    }
+  }
+}
+```
+
+:memo: `compareBuiltInDefinitionVersions` and `compareBuiltInInitiativeVersions` require the `AzPolicyLens.Wiki` module version 3.0.0 or later. Make sure the `AzPolicyLensModuleVersion` variable in the [settings.yml](../../settings.yml) file is set to a supported version. These settings are ignored when an earlier version of the module is used.
+
+:memo: GitHub only displays the first 500 KiB of a wiki page. Comparing the initiative versions increases the size of the initiative pages, so the content at the end of the pages for large initiatives may be missing. See the [FAQ - What are the limitations of GitHub wikis for large Azure environments?](../faq.md#what-are-the-limitations-of-github-wikis-for-large-azure-environments) for details.
+
 ### 3. Configure additional metadata for the wiki (Strongly Recommended)
 
 :memo: Refer to the [Define Additional Built-In Policy Metadata](./additional-built-in-policy-metadata.md) guide for details about this feature.
@@ -261,19 +293,22 @@ For example, the `dev` environment is defined in the following 3 locations:
 
   :memo: By default the pipeline is configured to use the GitHub hosted runner image `ubuntu-latest`. If you want to use self-hosted runners, replace `runs-on: ubuntu-latest` with your self-hosted runners for each job in the workflow YAML file. Details about self-hosted runners can be found in the GitHub documentation [Using self-hosted runners in a workflow](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/use-in-a-workflow).
 
-#### 8.6. Configure the Azure oAuth token handling for each discovery job (Optional)
+#### 8.6. Configure the Azure oAuth token handling for each environment (Optional)
 
-By default, the environment discovery job obtains a single static Azure oAuth token at the start of the discovery and uses it for all API calls. This speeds up the discovery and is more efficient when the Azure environment is not too large. In a large environment, the static token may expire before the discovery completes. Only in this case, consider setting the `useStaticToken` input to `false` for the discovery job, so a new token is retrieved before each API call. i.e.
+By default, the environment discovery job obtains a single static Azure oAuth token at the start of the discovery and uses it for all API calls. This speeds up the discovery and is more efficient when the Azure environment is not too large. In a large environment, the static token may expire before the discovery completes. Only in this case, consider setting the `useStaticToken` property to `false` for the environment in the [github-config.jsonc](../../configurations/github-config.jsonc) file, so a new token is retrieved before each API call. i.e.
 
-```yaml
-      - name: Discovery
-        uses: ./.github/actions/templates/policyDocDiscovery
-        with:
-          topLevelManagementGroupName: 'contoso-dev'
-          environment: 'dev'
-          buildArtifactName: 'policy_doc_dev'
-          azPolicyLensModuleVersion: ${{ needs.job_call_initiation.outputs.azPolicyLensModuleVersion }}
-          useStaticToken: false
+```jsonc
+{
+  "environment": {
+    "dev": {
+      "description": "Development environment for policy documentation",
+      "useStaticToken": false,
+      "wiki": {
+        // ...wiki configurations...
+      }
+    }
+  }
+}
 ```
 
 ### 9. Commit and push the changes to the GitHub repository

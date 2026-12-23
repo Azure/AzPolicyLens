@@ -26,6 +26,11 @@
           "type": "string",
           "description": "Human-readable description of the environment."
         },
+        "useStaticToken": {
+          "type": "boolean",
+          "default": true,
+          "description": "Optional. Use a single static Azure access token for the environment discovery, which is faster and more efficient. Set to false only in large environments, where the token may expire before the discovery completes. Default is true."
+        },
         "wiki": {
           "type": "object",
           "description": "Map of wiki name to wiki configuration.",
@@ -89,6 +94,16 @@
           "type": "string",
           "description": "Optional Azure management group ID to scope policy documentation. Mutually exclusive with subscriptionIds.",
           "minLength": 1
+        },
+        "compareBuiltInDefinitionVersions": {
+          "type": "boolean",
+          "default": true,
+          "description": "Optional. Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages. Default is true."
+        },
+        "compareBuiltInInitiativeVersions": {
+          "type": "boolean",
+          "default": false,
+          "description": "Optional. Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This can take a long time for large initiatives. Default is false."
         },
         "deployKeySecretName": {
           "type": "string",
