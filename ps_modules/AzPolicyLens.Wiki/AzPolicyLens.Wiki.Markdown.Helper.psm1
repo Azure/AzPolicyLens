@@ -4424,7 +4424,7 @@ function ConvertAsciiHyphenToUnicode {
 
     # Define byte constants
     $asciiHyphenByte = 0x2D                    # ASCII hyphen-minus (-)
-    $unicodeHyphenBytes = @(0xE2, 0x80, 0x90) # UTF-8 for Unicode hyphen (‐) U+2010
+    $unicodeHyphenBytes = @(0xE2, 0x80, 0x90) # UTF-8 for Unicode hyphen U+2010
 
     # Create dynamic byte array for output
     $outputBytes = New-Object System.Collections.Generic.List[System.Byte]
@@ -5078,7 +5078,7 @@ function getComplianceRatingSummaryForFramework {
     $customControl = $CustomSecurityControlFileConfig | Where-Object { $_.framework -ieq $framework }
     foreach ($control in $customControl) {
       Write-Verbose "  - Processing custom security control '$($control.controlId)'." -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
-      $complianceSummary = $EnvironmentDiscoveryData.complianceSummaryByPolicyDefinitionGroup | where-object { $_.policyDefinitionGroupName -ieq $control.controlId -and $_.policyMetadataId -eq $null }
+      $complianceSummary = $EnvironmentDiscoveryData.complianceSummaryByPolicyDefinitionGroup | where-object { $_.policyDefinitionGroupName -ieq $control.controlId -and $null -eq $_.policyMetadataId }
       foreach ($cs in $complianceSummary) {
         $compliantCount = $compliantCount + $cs.compliantCount
         $nonCompliantCount = $nonCompliantCount + $cs.nonCompliantCount

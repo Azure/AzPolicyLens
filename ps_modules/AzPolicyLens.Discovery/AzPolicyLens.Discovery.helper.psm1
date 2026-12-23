@@ -510,8 +510,8 @@ function getAllPolicyResources {
   $builtInDefinitionInUnassignedInitiativeResourceIds = @()
   $builtInInitiativeVersionResourceIds = @()
   $builtInDefinitionVersionResourceIds = @()
-  $builInInitiativeVersions = @()
-  $builInDefinitionVersions = @()
+  $builtInInitiativeVersions = @()
+  $builtInDefinitionVersions = @()
   $policyMetadataResourceIds = @()
   Write-Verbose "[$(getCurrentUTCString)]: Getting all policy Assignments under management group '$ManagementGroupName'."
   $assignments = getPolicyResources -ResourceType assignment -ManagementGroupName $ManagementGroupName
