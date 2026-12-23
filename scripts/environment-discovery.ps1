@@ -2,9 +2,9 @@
 <#
 ====================================================================================
 AUTHOR: Tao Yang
-DATE: 20/10/2025
+DATE: 24/12/2026
 NAME: environment-discovery.ps1
-VERSION: 1.0.0
+VERSION: 3.0.0
 COMMENT: Azure Policy automated documentation environment discovery pipeline script.
 ====================================================================================
 #>

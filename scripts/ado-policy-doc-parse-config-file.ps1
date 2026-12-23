@@ -1,9 +1,9 @@
 <#
 ===========================================================================================================================
 AUTHOR: Tao Yang
-DATE: 04/06/2025
+DATE: 24/12/2026
 NAME: ado-policy-doc-parse-config-file.ps1
-VERSION: 1.0.0
+VERSION: 3.0.0
 COMMENT: parse the policy documentation configuration file and output wiki information to Azure DevOps pipeline variables.
 ===========================================================================================================================
 #>

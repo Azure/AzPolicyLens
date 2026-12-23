@@ -16,12 +16,12 @@
     <command:syntax>
       <command:syntaxItem>
         <maml:name>Invoke-AzplEnvironmentDiscovery</maml:name>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>AdditionalBuiltInPolicyMetadataConfig</maml:name>
           <maml:description>
             <maml:para>Additional builtin Policy Metadata from security control frameworks to include.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="true">AzPolicyLens.Discovery.Models.BuiltInSecurityControlConfig[]</command:parameterValue>
+          <command:parameterValue required="false" variableLength="true">AzPolicyLens.Discovery.Models.BuiltInSecurityControlConfig[]</command:parameterValue>
         </command:parameter>
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>EncryptionIV</maml:name>
@@ -70,12 +70,12 @@ If not specified, a token is retrieved using `Get-AzAccessToken` from the Az.Acc
       </command:syntaxItem>
       <command:syntaxItem>
         <maml:name>Invoke-AzplEnvironmentDiscovery</maml:name>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>AdditionalBuiltInPolicyMetadataConfig</maml:name>
           <maml:description>
             <maml:para>Additional builtin Policy Metadata from security control frameworks to include.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="true">AzPolicyLens.Discovery.Models.BuiltInSecurityControlConfig[]</command:parameterValue>
+          <command:parameterValue required="false" variableLength="true">AzPolicyLens.Discovery.Models.BuiltInSecurityControlConfig[]</command:parameterValue>
         </command:parameter>
         <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>EncryptionKeyFilePath</maml:name>
@@ -117,12 +117,12 @@ If not specified, a token is retrieved using `Get-AzAccessToken` from the Az.Acc
       </command:syntaxItem>
       <command:syntaxItem>
         <maml:name>Invoke-AzplEnvironmentDiscovery</maml:name>
-        <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>AdditionalBuiltInPolicyMetadataConfig</maml:name>
           <maml:description>
             <maml:para>Additional builtin Policy Metadata from security control frameworks to include.</maml:para>
           </maml:description>
-          <command:parameterValue required="true" variableLength="true">AzPolicyLens.Discovery.Models.BuiltInSecurityControlConfig[]</command:parameterValue>
+          <command:parameterValue required="false" variableLength="true">AzPolicyLens.Discovery.Models.BuiltInSecurityControlConfig[]</command:parameterValue>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>OutputFileBaseName</maml:name>
@@ -157,12 +157,12 @@ If not specified, a token is retrieved using `Get-AzAccessToken` from the Az.Acc
       </command:syntaxItem>
     </command:syntax>
     <command:parameters>
-      <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>AdditionalBuiltInPolicyMetadataConfig</maml:name>
         <maml:description>
           <maml:para>Additional builtin Policy Metadata from security control frameworks to include.</maml:para>
         </maml:description>
-        <command:parameterValue required="true" variableLength="true">AzPolicyLens.Discovery.Models.BuiltInSecurityControlConfig[]</command:parameterValue>
+        <command:parameterValue required="false" variableLength="true">AzPolicyLens.Discovery.Models.BuiltInSecurityControlConfig[]</command:parameterValue>
       </command:parameter>
       <command:parameter required="true" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>EncryptionIV</maml:name>

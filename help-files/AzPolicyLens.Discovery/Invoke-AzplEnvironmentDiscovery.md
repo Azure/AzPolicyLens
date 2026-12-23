@@ -21,7 +21,7 @@ Perform Azure environment discovery and collect required data for the Policy Doc
 
 ```
 Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName <string>
- [-Token <string>] -AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>
+ [-Token <string>] [-AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>]
  -EncryptionKey <string> -EncryptionIV <string> [-OutputFileDirectory <string>]
  [-OutputFileBaseName <string>] [<CommonParameters>]
 ```
@@ -30,7 +30,7 @@ Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName <string>
 
 ```
 Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName <string>
- [-Token <string>] -AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>
+ [-Token <string>] [-AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>]
  -EncryptionKeyFilePath <string> [-OutputFileDirectory <string>] [-OutputFileBaseName <string>]
  [<CommonParameters>]
 ```
@@ -39,7 +39,7 @@ Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName <string>
 
 ```
 Invoke-AzplEnvironmentDiscovery -TopLevelManagementGroupName <string>
- [-Token <string>] -AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>
+ [-Token <string>] [-AdditionalBuiltInPolicyMetadataConfig <BuiltInSecurityControlConfig[]>]
  [-OutputFileDirectory <string>] [-OutputFileBaseName <string>] [<CommonParameters>]
 ```
 
@@ -107,19 +107,19 @@ Aliases: []
 ParameterSets:
 - Name: EncryptionViaKeyFile
   Position: Named
-  IsRequired: true
+  IsRequired: false
   ValueFromPipeline: false
   ValueFromPipelineByPropertyName: false
   ValueFromRemainingArguments: false
 - Name: EncryptionViaKeyText
   Position: Named
-  IsRequired: true
+  IsRequired: false
   ValueFromPipeline: false
   ValueFromPipelineByPropertyName: false
   ValueFromRemainingArguments: false
 - Name: NoEncryption
   Position: Named
-  IsRequired: true
+  IsRequired: false
   ValueFromPipeline: false
   ValueFromPipelineByPropertyName: false
   ValueFromRemainingArguments: false
