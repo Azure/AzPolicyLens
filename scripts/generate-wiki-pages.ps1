@@ -131,6 +131,8 @@ if ($childManagementGroupId) {
 } else {
   Write-Output "  - childManagementGroupId not specified."
 }
+Write-Output "  - compareBuiltInDefinitionVersions: $compareBuiltInDefinitionVersions"
+Write-Output "  - compareBuiltInInitiativeVersions: $compareBuiltInInitiativeVersions"
 Write-Output "  - Title: $Title"
 Write-Output "  - EncryptionKey: $($EncryptionKey -replace '.', '*')"
 Write-Output "  - EncryptionIV: $($EncryptionIV -replace '.', '*')"
