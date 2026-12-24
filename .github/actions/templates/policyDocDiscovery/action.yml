@@ -23,7 +23,7 @@ runs:
   using: 'composite'
   steps:
     - name: Checkout source
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
     - name: Parse Config File
@@ -55,12 +55,12 @@ runs:
         ./scripts/github-set-variables.ps1 -configFilePath ${{ env.variablesPath }}
 
     - name: Login to Azure
-      uses: Azure/login@v3
+      uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
       with:
         creds: ${{ env.AZURE_CREDENTIALS }}
         enable-AzPSSession: true
     - name: 'Discover Environment Data'
-      uses: azure/powershell@v3
+      uses: azure/powershell@f5b8adcfff1904872c7b98d4012d4914d74b1a82 # v3.0.0
       with:
         inlineScript:
           ./scripts/environment-discovery.ps1 -TopLevelManagementGroupName
@@ -72,7 +72,7 @@ runs:
           -UseStaticToken:$${{ steps.parse.outputs.useStaticToken }}
         azPSVersion: ${{ inputs.preferredAzurePowerShellVersion || 'latest' }}
     - name: 'Publish Artifact'
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ inputs.buildArtifactName }}
         path: '${{ runner.temp }}/${{ inputs.buildArtifactName }}/${{
