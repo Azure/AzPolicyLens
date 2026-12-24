@@ -32,15 +32,15 @@ Function Invoke-AzplEnvironmentDiscovery {
     [ValidateNotNullOrEmpty()]
     [string]$TopLevelManagementGroupName,
 
-    [parameter(Mandatory = $true, ParameterSetName = 'EncryptionViaKeyFile', HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. This is required to invoke the Azure Resource Graph query via it's REST API.")]
-    [parameter(Mandatory = $true, ParameterSetName = 'EncryptionViaKeyText', HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. This is required to invoke the Azure Resource Graph query via it's REST API.")]
-    [parameter(Mandatory = $true, ParameterSetName = 'NoEncryption', HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. This is required to invoke the Azure Resource Graph query via it's REST API.")]
+    [parameter(Mandatory = $false, ParameterSetName = 'EncryptionViaKeyFile', HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. If not specified, a token is retrieved using Get-AzAccessToken before each API call.")]
+    [parameter(Mandatory = $false, ParameterSetName = 'EncryptionViaKeyText', HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. If not specified, a token is retrieved using Get-AzAccessToken before each API call.")]
+    [parameter(Mandatory = $false, ParameterSetName = 'NoEncryption', HelpMessage = "The Azure OAuth token for accessing 'https://management.azure.com/'. If not specified, a token is retrieved using Get-AzAccessToken before each API call.")]
     [ValidateNotNullOrEmpty()]
     [string]$Token,
 
-    [parameter(Mandatory = $true, ParameterSetName = 'EncryptionViaKeyFile', HelpMessage = 'Additional builtin Policy Metadata from security control frameworks to include.')]
-    [parameter(Mandatory = $true, ParameterSetName = 'EncryptionViaKeyText', HelpMessage = 'Additional builtin Policy Metadata from security control frameworks to include.')]
-    [parameter(Mandatory = $true, ParameterSetName = 'NoEncryption', HelpMessage = 'Additional builtin Policy Metadata from security control frameworks to include.')]
+    [parameter(Mandatory = $false, ParameterSetName = 'EncryptionViaKeyFile', HelpMessage = 'Additional builtin Policy Metadata from security control frameworks to include.')]
+    [parameter(Mandatory = $false, ParameterSetName = 'EncryptionViaKeyText', HelpMessage = 'Additional builtin Policy Metadata from security control frameworks to include.')]
+    [parameter(Mandatory = $false, ParameterSetName = 'NoEncryption', HelpMessage = 'Additional builtin Policy Metadata from security control frameworks to include.')]
     [BuiltInSecurityControlConfig[]]$AdditionalBuiltInPolicyMetadataConfig,
 
     [parameter(Mandatory = $true, ParameterSetName = 'EncryptionViaKeyFile', HelpMessage = 'Export file directory')]
@@ -67,6 +67,13 @@ Function Invoke-AzplEnvironmentDiscovery {
     [ValidateNotNullOrEmpty()]
     [string]$EncryptionIV
   )
+  #always set, so a token from a previous invocation does not linger
+  setStaticToken -Token $Token
+  if (-not $Token) {
+    Write-Verbose "[$(getCurrentUTCString)]: Token not specified. A token will be retrieved using Get-AzAccessToken before each API call." -Verbose
+    #fail fast if there is no authenticated Az PowerShell session
+    $null = getAzAccessTokenString
+  }
   #Define file names
   $hierarchyFilePath = Join-Path -Path $OutputFileDirectory -ChildPath 'managementGroupHierarchy.json'
   $policyAssignmentFilePath = Join-Path -Path $OutputFileDirectory -ChildPath 'policyAssignments.json'
@@ -80,17 +87,18 @@ Function Invoke-AzplEnvironmentDiscovery {
   $utcNow = (Get-Date).ToUniversalTime()
   $allPolicyResourcesParams = @{
     ManagementGroupName = $TopLevelManagementGroupName
-    Token               = $Token
   }
   if ($PSBoundParameters.ContainsKey('AdditionalBuiltInPolicyMetadataConfig')) {
     $allPolicyResourcesParams.add('additionalBuiltInPolicyMetadataConfig', $AdditionalBuiltInPolicyMetadataConfig)
   }
   Write-Verbose "[$(getCurrentUTCString)]: Retrieving all relevant policy resources under the management group '$TopLevelManagementGroupName'." -verbose
-  $PolicyResources = getAllPolicyResources @allPolicyResourcesParams
+  $PolicyResources = getAllPolicyResources @allPolicyResourcesParams -Verbose:($VerbosePreference -eq 'Continue')
   Write-Verbose "[$(getCurrentUTCString)]: Found $($PolicyResources.assignments.Count) policy assignments in the management group hierarchy." -verbose
   Write-Verbose "[$(getCurrentUTCString)]: Found $($PolicyResources.initiatives.Count) policy initiatives in the management group hierarchy." -verbose
   Write-Verbose "[$(getCurrentUTCString)]: Found $($PolicyResources.definitions.Count) policy definitions in the management group hierarchy." -verbose
   Write-Verbose "[$(getCurrentUTCString)]: Found $($PolicyResources.exemptions.Count) policy exemptions in the management group hierarchy." -verbose
+  Write-Verbose "[$(getCurrentUTCString)]: Found $($PolicyResources.builtInDefinitionVersions.Count) old built-in policy definition versions are currently in use." -verbose
+  Write-Verbose "[$(getCurrentUTCString)]: Found $($PolicyResources.builtInInitiativeVersions.Count) old built-in policy initiative versions are currently in use." -verbose
   Write-Verbose "[$(getCurrentUTCString)]: Found $($PolicyResources.policyMetadata.Count) built-in in-used policy metadata in the management group hierarchy." -verbose
   Write-Verbose "[$(getCurrentUTCString)]: Found $($PolicyResources.builtInDefinitionInUnAssignedCustomInitiative.Count) built-in policy definitions used in unassigned custom policy initiatives in the management group hierarchy." -verbose
   #get all managed identities for the policy assignments
@@ -119,14 +127,14 @@ Function Invoke-AzplEnvironmentDiscovery {
     Write-Verbose "[$(getCurrentUTCString)]: Found $($assignmentManagedIdentityPrincipalIds.Count) unique managed identity principal Ids used in the policy assignments." -Verbose
 
     #Get role assignments for the managed identities
-    $roleAssignments = getRoleAssignments -principalIds $assignmentManagedIdentityPrincipalIds -token $Token
+    $roleAssignments = getRoleAssignments -principalIds $assignmentManagedIdentityPrincipalIds -Verbose:($VerbosePreference -eq 'Continue')
     if ($roleAssignments.Count -gt 0) {
       Write-Verbose "[$(getCurrentUTCString)]: Found $($roleAssignments.Count) role assignments for the managed identities used in the policy assignments." -Verbose
 
       #get Role definitions used in the role assignments
       $roleDefinitionIds = $roleAssignments.roleDefinitionId | Sort-Object -Unique
       Write-Verbose "[$(getCurrentUTCString)]: Found $($roleDefinitionIds.Count) unique role definition IDs used in the role assignments. Getting details of these Role Definitions.."
-      $roleDefinitions = getRoleDefinitions -resourceIds $roleDefinitionIds -token $Token
+      $roleDefinitions = getRoleDefinitions -resourceIds $roleDefinitionIds -Verbose:($VerbosePreference -eq 'Continue')
       if ($roleDefinitions.Count -eq 0) {
         Write-Warning "[$(getCurrentUTCString)]: No role definitions found for the role assignments. Make sure you have required permission to perform this Azure resource graph search on the tenant scope."
       } else {
@@ -141,14 +149,16 @@ Function Invoke-AzplEnvironmentDiscovery {
 
 
   #Get management group hierarchy
-  $managementGroups = getManagementGroupHierarchy -ManagementGroupName $TopLevelManagementGroupName -token $Token
+  $managementGroups = getManagementGroupHierarchy -ManagementGroupName $TopLevelManagementGroupName -Verbose:($VerbosePreference -eq 'Continue')
   if ($managementGroups.Count -eq 0) {
     Write-Warning "[$(getCurrentUTCString)]: No management group hierarchy found for '$TopLevelManagementGroupName'"
   } else {
     Write-Verbose "[$(getCurrentUTCString)]: Found $($managementGroups.Count) management groups in the hierarchy."
   }
   #Get subscriptions under the top-level management group
-  $subscriptions = getSubscriptionsUnderManagementGroup -ManagementGroupName $TopLevelManagementGroupName -token $Token
+  $subscriptions = getSubscriptionsUnderManagementGroup -ManagementGroupName $TopLevelManagementGroupName -Verbose:($VerbosePreference -eq 'Continue')
+  #all API calls are done, do not keep the token in module scope
+  setStaticToken -Token $null
   if ($subscriptions.Count -eq 0) {
     Write-Warning "[$(getCurrentUTCString)]: No subscriptions found for '$TopLevelManagementGroupName'"
   } else {
@@ -168,11 +178,13 @@ Function Invoke-AzplEnvironmentDiscovery {
     roleDefinitions = $roleDefinitions
   }
   $policyInitiativeDetails = [ordered]@{
-    initiatives = $PolicyResources.initiatives
+    initiatives               = $PolicyResources.initiatives
+    builtInInitiativeVersions = $PolicyResources.builtInInitiativeVersions
   }
   $policyDefinitionDetails = [ordered]@{
     definitions                                   = $PolicyResources.definitions
     builtInDefinitionInUnAssignedCustomInitiative = $PolicyResources.builtInDefinitionInUnAssignedCustomInitiative
+    builtInDefinitionVersions                     = $PolicyResources.builtInDefinitionVersions
   }
   $policyExemptionDetails = [ordered]@{
     exemptions = $PolicyResources.exemptions

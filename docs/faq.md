@@ -124,6 +124,21 @@ Under the hood, the environment discovery data is collected purely using Azure R
 
 </details>
 
+### How is the Azure oAuth token handled during the environment discovery?
+
+<details>
+
+<summary>Click to expand the answer</summary>
+
+The `Invoke-AzplEnvironmentDiscovery` cmdlet supports two ways of handling the Azure oAuth token:
+
+- **Static token (recommended)**: A single token is passed to the cmdlet using the `-Token` parameter and used for all API calls. This speeds up the discovery and is more efficient when the Azure environment is not too large.
+- **Token retrieved before each API call**: If the `-Token` parameter is not specified, the cmdlet retrieves a token from the current Az PowerShell session using `Get-AzAccessToken` before each API call. The Az PowerShell module serves the cached token and renews it when it is close to expiry, so the token does not expire during long running discoveries. Only consider this option when working in a large environment, where a static token may expire before the discovery completes.
+
+In the Azure DevOps pipeline and GitHub Actions workflow, this behaviour is controlled by the `useStaticToken` property (default `true`) of each environment in the [ado-config.jsonc](../configurations/ado-config.jsonc) or [github-config.jsonc](../configurations/github-config.jsonc) file.
+
+</details>
+
 ### Why does the environment discovery artifact need to be encrypted?
 
 <details>
@@ -227,6 +242,49 @@ To ensure the `Initiative Categories` column is populated correctly, make sure `
 
 </details>
 
+### What recommendations are provided by the wiki, and how do I resolve them?
+
+<details>
+
+<summary>Click to expand the answer</summary>
+
+The `RECOMMENDATIONS` section of the Analysis page in the detailed wiki lists the areas of improvement identified in your environment. Only the recommendations that apply to your environment are displayed.
+
+**Policy Assignment Recommendations:**
+
+| Recommendation | When is it displayed? | How to resolve it |
+| :------------- | :-------------------- | :---------------- |
+| Directly Assigned Policy Definitions | Policy definitions are assigned directly to management groups or subscriptions, instead of being assigned as part of a policy initiative. | Group the related policy definitions into policy initiatives and assign the initiatives instead. |
+
+**Policy Initiative Recommendations:**
+
+| Recommendation | When is it displayed? | How to resolve it |
+| :------------- | :-------------------- | :---------------- |
+| Policy Initiatives with Syntax Validation Failures | One or more `AzPolicyTest` syntax tests have failed for the initiative. | Review the test results on the initiative page and fix the errors. For built-in initiatives, consider replacing them with a custom initiative that contains the fixes. |
+| Assigned Deprecated Policy Initiatives | An assigned initiative has the `deprecated` metadata property set to `true`. | Replace it with the up-to-date initiative, or remove the assignment if it is no longer required. |
+| Unassigned Custom Policy Initiatives | A custom initiative is not assigned anywhere. | Delete the initiative if it is no longer required. |
+| Unused Policy Definition Groups | A policy definition group is defined in a custom initiative, but is not used by any of its member policies. | Remove the group from the initiative, or map it to the relevant member policies. |
+| Undefined Security Controls in Custom Policy Initiatives | A policy definition group in a custom initiative is not mapped to a built-in or custom security control. | Add the `additionalMetadataId` property to the group to map it to a built-in security control, or [create a custom security control](how-to/custom-security-control-catalog.md) with the same name as the group. |
+| Mismatch Policy Definition Group Names | Policy definition groups in custom initiatives are mapped to the same built-in security control, but have different names. | Use the same group name for the same security control across all custom initiatives. |
+| Old Built-in Initiative Versions in Use | An assignment uses an older version of a built-in initiative. | Review the changes on the initiative page, then update the `definitionVersion` property of the assignment. |
+
+**Policy Definition Recommendations:**
+
+| Recommendation | When is it displayed? | How to resolve it |
+| :------------- | :-------------------- | :---------------- |
+| Policy Definitions with Syntax Validation Failures | One or more `AzPolicyTest` syntax tests have failed for the definition. | Review the test results on the definition page and fix the errors. For built-in definitions, consider replacing them with a custom definition that contains the fixes. |
+| Assigned Deprecated Policy Definitions | A definition that is assigned directly, or as part of an initiative, has the `deprecated` metadata property set to `true`. | Replace it with the up-to-date definition, or remove it if it is no longer required. |
+| Unassigned Custom Policy Definitions | A custom definition is not assigned directly or as part of an assigned initiative. | Delete the definition if it is no longer required. |
+| Old Built-in Definition Versions in Use | An assignment or initiative uses an older version of a built-in definition. | Review the changes on the definition page, then update the `definitionVersion` property of the assignment, or of the member policy in the custom initiative. |
+
+:memo: **Note:** Built-in initiatives can also reference older versions of built-in definitions. You cannot change these references because built-in initiatives are maintained by Microsoft. Check if a newer version of the initiative is available.
+
+The comparison between the older and the latest version is only displayed on the initiative pages when the `compareBuiltInInitiativeVersions` parameter is set to `$true`. It is displayed on the definition pages by default.
+
+For more information about how older versions are selected, see [Policy definition ID and version](https://learn.microsoft.com/azure/governance/policy/concepts/assignment-structure#policy-definition-id-and-version).
+
+</details>
+
 ### How does the wiki know which policy definitions and initiatives are deprecated?
 
 <details>
@@ -296,6 +354,38 @@ Since the Policy Documentation are published as code wiki in the Azure DevOps pr
 
 ## GitHub Wikis
 
+### What are the limitations of GitHub wikis for large Azure environments?
+
+<details>
+
+<summary>Click to expand the answer</summary>
+
+**We recommend using Azure DevOps wikis for large Azure environments**, especially if you have a large number of policy resources or have assigned large built-in policy initiatives, such as the regulatory compliance initiatives.
+
+GitHub wikis have the following limitations:
+
+| Limitation | GitHub wiki | Azure DevOps wiki |
+| :--------- | :---------- | :---------------- |
+| Page size | Only the first 500 KiB of a page is displayed. The rest is truncated without any warning. | The [maximum page file size](https://learn.microsoft.com/en-us/azure/devops/project/wiki/wiki-file-structure?view=azure-devops) is 18 MB. |
+| Number of files | There is a [soft limit of 5,000 files](https://docs.github.com/en/communities/documenting-your-project-with-wikis/about-wikis) per wiki. Some pages may be inaccessible if the limit is exceeded. | Not specified in the Azure DevOps wiki documentation. |
+| Embedding other files | [Transclusion is not supported](https://docs.github.com/en/communities/documenting-your-project-with-wikis/editing-wiki-content). Large content, such as the JSON definitions, cannot be stored in a separate file and embedded in the page to reduce the page size. | Not required for the page size, because the maximum page file size is much larger. |
+
+AzPolicyLens creates a separate page for each policy assignment, definition, initiative, exemption, security control and subscription. The number of files in the wiki therefore grows with the size of your environment.
+
+To check the number of files in an existing GitHub wiki, run the following command from the root directory of the cloned wiki repository:
+
+```powershell
+(git ls-files).Count
+```
+
+If you need to use GitHub wikis for a large environment, consider creating separate wikis that are scoped to a child management group or a subset of subscriptions. This reduces the number of files in each wiki, but it does not reduce the size of the individual initiative pages.
+
+:memo: **Note:** Before choosing Azure DevOps wikis, make sure your users have the [required Azure DevOps license](#what-type-of-azure-devops-license-is-required-to-access-the-policy-documentation-wikis).
+
+For more information about the page size limitation, see [Why is the content at the end of a large GitHub wiki page missing?](#why-is-the-content-at-the-end-of-a-large-github-wiki-page-missing)
+
+</details>
+
 ### Some sections of the GitHub wiki are not rendering the font color correctly, why is that?
 
 <details>
@@ -303,6 +393,33 @@ Since the Policy Documentation are published as code wiki in the Azure DevOps pr
 <summary>Click to expand the answer</summary>
 
 Looks like the font color is not rendered when you use the back button on the browser to navigate back to a wiki page. This is a known issue with GitHub wikis. To work around this issue, you can refresh the wiki page after navigating back to it using the back button. This should correctly render the font colors.
+
+</details>
+
+### Why is the content at the end of a large GitHub wiki page missing?
+
+<details>
+
+<summary>Click to expand the answer</summary>
+
+GitHub does not display any content beyond the first 500 KiB of a wiki page. The rest of the page is truncated without any warning. GitHub documents the same limit for [README files](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes).
+
+This mostly affects the detailed pages for large built-in policy initiatives, such as the regulatory compliance initiatives. These pages contain the full JSON definition of the initiative, as well as the definitions of any older versions that are currently assigned. The sections located towards the end of the page may be missing, for example:
+
+- The JSON definitions of the older versions
+- The comparison between the older versions and the latest version, if the page is very large or contains multiple older versions (when the `compareBuiltInInitiativeVersions` parameter is set to `$true`)
+
+The comparison is placed before the JSON definition of each older version to reduce the chance of it being truncated.
+
+This is a limitation of how GitHub displays the page. The generated Markdown file in the wiki repository is still complete. To view the missing content, clone the wiki repository and open the Markdown file in an editor such as Visual Studio Code.
+
+To find the affected pages, run the following PowerShell command from the root directory of the cloned wiki repository:
+
+```powershell
+Get-ChildItem -Filter '*.md' | Where-Object { $_.Length -gt 500KB } | Select-Object Name, Length
+```
+
+If you need to view these large pages in full from the browser, use an Azure DevOps wiki instead. For more information, see [What are the limitations of GitHub wikis for large Azure environments?](#what-are-the-limitations-of-github-wikis-for-large-azure-environments)
 
 </details>
 

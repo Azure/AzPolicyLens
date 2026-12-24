@@ -51,7 +51,7 @@ For each instance of the Policy wiki you wish to create, you need to create a gi
 If you are using Microsoft hosted agents, there is no additional software requirement as the necessary tools are already installed. If you are using self-hosted agents, please ensure that the following software is installed:
 
 - PowerShell 7.2 or above
-- Azure CLI or Az PowerShell Module (for generating Azure oAuth token during the wiki generation process)
+- Az PowerShell Module (for authenticating to Azure and retrieving Azure oAuth tokens during the environment discovery process)
 - Git (for pushing the generated wiki content to the Azure DevOps Wiki repository)
 - AzPolicyTest PowerShell Module version 3.2.0 or later (for syntax validation of policy definitions and initiatives during the wiki generation process)
 
@@ -98,6 +98,36 @@ For each git repository that you have created to host the wiki content, you need
 To add the new wiki configurations to the pipeline, you will need to edit the [ado-config.jsonc](../../configurations/ado-config.jsonc) file in the `policies` repository.
 
 Follow the steps from the [Managing Pipeline Configuration Files](./pipeline-configuration-file.md) page to update the `ado-config.jsonc` file.
+
+The `ado-config.jsonc` file also supports the following optional settings:
+
+| Setting | Defined for | Default value | Description |
+| :------ | :---------- | :------------ | :---------- |
+| `useStaticToken` | Each environment | `true` | Use a single static Azure access token for the environment discovery. Set it to `false` only for large environments, where the token may expire before the discovery completes. See [Configure the Pipeline Variables](#8-configure-the-pipeline-variables) for details. |
+| `compareBuiltInDefinitionVersions` | Each wiki | `true` | Display the differences between the older versions of the built-in policy definitions in use and the latest version on the policy definition pages. |
+| `compareBuiltInInitiativeVersions` | Each wiki | `false` | Display the differences between the older versions of the built-in policy initiatives in use and the latest version on the policy initiative pages. This can take a long time for large initiatives, such as the regulatory compliance initiatives. |
+
+For example:
+
+```jsonc
+{
+  "environment": {
+    "dev": {
+      "description": "Development environment for policy documentation",
+      "useStaticToken": true,
+      "wiki": {
+        "engineering": {
+          // ...other wiki settings...
+          "compareBuiltInDefinitionVersions": true,
+          "compareBuiltInInitiativeVersions": true
+        }
+      }
+    }
+  }
+}
+```
+
+:memo: `compareBuiltInDefinitionVersions` and `compareBuiltInInitiativeVersions` require the `AzPolicyLens.Wiki` module version 3.0.0 or later. Make sure the `AzPolicyLensModuleVersion` variable in the [settings.yml](../../settings.yml) file is set to a supported version. These settings are ignored when an earlier version of the module is used.
 
 ### 3. Configure additional metadata for the wiki (Strongly Recommended)
 
@@ -171,6 +201,22 @@ variables:
 ```
 
 :memo: By default the pipeline is configured to use the Microsoft hosted agent pool `ubuntu-latest`. If you want to use self-hosted agents, for each stage in the pipeline, change stage template parameter `vmImage: "${{ variables['defaultAgentPoolName'] }}"` to `poolName: "name-of-your-self-hosted-agent-pool"`. You can also define a new variable for the self-hosted agent pool name in the variables section and reference the variable in the stage template parameter.
+
+:memo: By default, the environment discovery stage obtains a single static Azure oAuth token at the start of the discovery and uses it for all API calls. This speeds up the discovery and is more efficient when the Azure environment is not too large. In a large environment, the static token may expire before the discovery completes. Only in this case, consider setting the `useStaticToken` property to `false` for the environment in the [ado-config.jsonc](../../configurations/ado-config.jsonc) file, so a new token is retrieved before each API call. i.e.
+
+```jsonc
+{
+  "environment": {
+    "dev": {
+      "description": "Development environment for policy documentation",
+      "useStaticToken": false,
+      "wiki": {
+        // ...wiki configurations...
+      }
+    }
+  }
+}
+```
 
 ### 9. Create the Azure Pipeline in Azure DevOps
 

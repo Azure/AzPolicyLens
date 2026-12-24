@@ -9,6 +9,33 @@ COMMENT: this nested module contains the Azure related helper functions for AzPo
 #>
 using module ./AzPolicyLens.Wiki.Utility.Helper.psm1
 using module ./AzPolicyLens.Wiki.Generic.Helper.psm1
+
+function getMemberPolicyEffectiveVersion {
+  [CmdletBinding()]
+  [OutputType([string[]])]
+  param (
+    [parameter(Mandatory = $true)]
+    [System.Object]
+    $initiative,
+
+    [parameter(Mandatory = $true)]
+    [string]
+    $policyDefinitionId,
+
+    [parameter(Mandatory = $true)]
+    [AllowNull()]
+    [AllowEmptyCollection()]
+    [string[]]
+    $availableVersions
+  )
+
+  $memberPolicies = $initiative.properties.policyDefinitions | Where-Object { $_.policyDefinitionId -ieq $policyDefinitionId }
+  $effectiveVersions = foreach ($memberPolicy in $memberPolicies) {
+    getEffectivePolicyVersion -requiredVersion $memberPolicy.definitionVersion -availableVersions $availableVersions
+  }
+  $effectiveVersions | Sort-Object -Unique
+}
+
 #function to build initiative and definition json definitions from the ARG search results
 function buildPolicyDefinitionJson {
   [CmdletBinding()]
@@ -20,8 +47,8 @@ function buildPolicyDefinitionJson {
   )
   Write-Verbose "[$(getCurrentUTCString)]: Building JSON for policy definition '$($PolicyDefinition.name)'." -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
   $json = $PolicyDefinition | ConvertTo-Json -Depth 99
-  #tidy up
-  $json = RemoveNullPropertiesFromJson -JsonString $json -Recurse -RemoveEmptyArrays -RemoveEmptyStrings
+  #tidy up. Only remove the null properties, empty values are kept because they are significant (i.e. an empty default value makes a parameter optional)
+  $json = RemoveNullPropertiesFromJson -JsonString $json -Recurse
   $json
 }
 

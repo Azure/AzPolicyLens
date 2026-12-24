@@ -3,3 +3,4 @@ TEST-*.xml
 TEST-*.XML
 temp/*
 .DS_Store
+tests/*

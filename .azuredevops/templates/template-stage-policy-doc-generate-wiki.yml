@@ -164,6 +164,8 @@ stages:
               -ExemptionExpiresOnWarningDays ${{ parameters.exemptionExpiresOnWarningDays }} `
               -ComplianceWarningPercentageThreshold ${{ parameters.complianceWarningPercentageThreshold }} `
               -customSecurityControlPath '${{ parameters.customSecurityControlPath }}' `
+              -compareBuiltInDefinitionVersions '$(matrixCompareBuiltInDefinitionVersions)' `
+              -compareBuiltInInitiativeVersions '$(matrixCompareBuiltInInitiativeVersions)' `
               -Title '$(matrixTitle)'
             failOnStderr: false #must be false because git writes output to stderr on Linux
         - task : PowerShell@2

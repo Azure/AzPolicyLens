@@ -124,3 +124,30 @@ function getRelativePath {
     return $null
   }
 }
+
+#function to get the effective policy definition and initiative version
+function getEffectivePolicyVersion {
+  [CmdletBinding()]
+  param (
+    [parameter(Mandatory = $true)]
+    [AllowEmptyString()]
+    [string]$requiredVersion,
+
+    [parameter(Mandatory = $true)]
+    [AllowNull()]
+    [AllowEmptyCollection()]
+    [string[]]$availableVersions
+  )
+
+  if (-not $requiredVersion -or -not $availableVersions) {
+    return $null
+  }
+  #compare required version (i.e. '1.*.*') with available versions (i.e. ['1.0.1', '1.1.0', '1.2.0', '1.3.0', '2.0.0'])
+  # The latest version matching the required version will be returned
+  $matchingVersions = $availableVersions | Where-Object { $_ -like $requiredVersion }
+  if ($matchingVersions) {
+    #sort numerically ignoring suffixes such as '-preview', on a tie prefer the version without a suffix
+    return $matchingVersions | Sort-Object -Property { [version]($_ -replace '-.*$') }, { $_ -notmatch '-' } -Descending | Select-Object -First 1
+  }
+  return $null
+}

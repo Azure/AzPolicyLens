@@ -102,7 +102,9 @@ Function Import-AzplEnvironmentDiscovery {
       subscriptions                                 = $hierarchyData.subscriptions
       assignments                                   = $policyAssignmentData.assignments
       initiatives                                   = $policyInitiativeData.initiatives
+      builtInInitiativeVersions                     = $policyInitiativeData.builtInInitiativeVersions
       definitions                                   = $policyDefinitionData.definitions
+      builtInDefinitionVersions                     = $policyDefinitionData.builtInDefinitionVersions
       exemptions                                    = $policyExemptionData.exemptions
       policyMetadata                                = $policyMetadataData.policyMetadata
       builtInDefinitionInUnAssignedCustomInitiative = $policyDefinitionData.builtInDefinitionInUnAssignedCustomInitiative
@@ -123,6 +125,8 @@ Function Import-AzplEnvironmentDiscovery {
     Write-Verbose "  - Assignments Count: $($AzplEnvironmentDetails.assignments.Count)" -Verbose
     Write-Verbose "  - Initiatives Count: $($AzplEnvironmentDetails.initiatives.Count)" -Verbose
     Write-Verbose "  - Definitions Count: $($AzplEnvironmentDetails.definitions.Count)" -Verbose
+    Write-Verbose "  - Old Versions of Built-in Definitions Count: $($AzplEnvironmentDetails.builtInDefinitionVersions.Count)" -Verbose
+    Write-Verbose "  - Old Versions of Built-in Initiative Count: $($AzplEnvironmentDetails.builtInInitiativeVersions.Count)" -Verbose
     Write-Verbose "  - Exemptions Count: $($AzplEnvironmentDetails.exemptions.Count)" -Verbose
     Write-Verbose "  - Policy Metadata Count: $($AzplEnvironmentDetails.policyMetadata.Count)" -Verbose
     Write-Verbose "  - Built-in Definition in Unassigned Custom Initiative Count: $($AzplEnvironmentDetails.builtInDefinitionInUnAssignedCustomInitiative.Count)" -Verbose
@@ -203,6 +207,12 @@ Function New-AzplDocumentation {
     [parameter(Mandatory = $false, HelpMessage = 'The directory contains custom security control definitions.')]
     [ValidateScript({ Test-Path $_ -PathType 'Container' })]
     [string]$CustomSecurityControlPath,
+
+    [parameter(Mandatory = $false, HelpMessage = 'Compare the older versions of the built-in policy definitions in use with the latest version and display the differences.')]
+    [bool]$compareBuiltInDefinitionVersions = $true,
+
+    [parameter(Mandatory = $false, HelpMessage = 'Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences. This can take a long time for large initiatives.')]
+    [bool]$compareBuiltInInitiativeVersions = $false,
 
     [parameter(Mandatory = $true, HelpMessage = 'File path for the Environment Data to import')]
     [ValidateScript({ Test-Path -Path $_ -PathType 'Leaf' })]
@@ -292,14 +302,14 @@ Function New-AzplDocumentation {
 
   #Generate Markdown pages for policy definitions
   Write-Verbose "[$(getCurrentUTCString)]: Start Generating Markdown files for the $($EnvironmentDiscoveryData.definitions.count) policy definitions that have been discovered." -Verbose
-  $definitionPages = newPolicyDefinitionPage @detailedPagesCommonParams
+  $definitionPages = newPolicyDefinitionPage @detailedPagesCommonParams -compareBuiltInDefinitionVersions $compareBuiltInDefinitionVersions
 
   #Generate Markdown pages for policy initiatives
   Write-Verbose "[$(getCurrentUTCString)]: Start Generating Markdown files for the $($EnvironmentDiscoveryData.initiatives.count) policy initiatives that have been discovered." -Verbose
   if ($PSBoundParameters.ContainsKey('CustomSecurityControlPath')) {
-    $initiativePages = newPolicyInitiativePage @detailedPagesCommonParams -CustomSecurityControlFileConfig $CustomSecurityControlFileConfig
+    $initiativePages = newPolicyInitiativePage @detailedPagesCommonParams -CustomSecurityControlFileConfig $CustomSecurityControlFileConfig -compareBuiltInInitiativeVersions $compareBuiltInInitiativeVersions
   } else {
-    $initiativePages = newPolicyInitiativePage @detailedPagesCommonParams
+    $initiativePages = newPolicyInitiativePage @detailedPagesCommonParams -compareBuiltInInitiativeVersions $compareBuiltInInitiativeVersions
   }
 
   #Generate Markdown pages for policy assignments

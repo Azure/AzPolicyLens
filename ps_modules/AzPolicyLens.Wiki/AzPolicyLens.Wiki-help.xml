@@ -181,6 +181,20 @@ The basic documentation is intended to be used by the customer of the Azure clou
           <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInDefinitionVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInInitiativeVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This is disabled by default because it can take a long time for large initiatives such as the regulatory compliance initiatives.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>ComplianceWarningPercentageThreshold</maml:name>
           <maml:description>
             <maml:para>The warning percentage threshold for policy compliance summary. Accepted range: 1 - 99.</maml:para>
@@ -252,6 +266,20 @@ The basic documentation is intended to be used by the customer of the Azure clou
             <maml:para>The output base directory.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInDefinitionVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInInitiativeVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This is disabled by default because it can take a long time for large initiatives such as the regulatory compliance initiatives.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>ComplianceWarningPercentageThreshold</maml:name>
@@ -341,6 +369,20 @@ The basic documentation is intended to be used by the customer of the Azure clou
           <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInDefinitionVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInInitiativeVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This is disabled by default because it can take a long time for large initiatives such as the regulatory compliance initiatives.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>ComplianceWarningPercentageThreshold</maml:name>
           <maml:description>
             <maml:para>The warning percentage threshold for policy compliance summary. Accepted range: 1 - 99.</maml:para>
@@ -412,6 +454,20 @@ The basic documentation is intended to be used by the customer of the Azure clou
             <maml:para>The output base directory.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInDefinitionVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInInitiativeVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This is disabled by default because it can take a long time for large initiatives such as the regulatory compliance initiatives.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>ComplianceWarningPercentageThreshold</maml:name>
@@ -492,6 +548,20 @@ The basic documentation is intended to be used by the customer of the Azure clou
             <maml:para>The output base directory.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInDefinitionVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInInitiativeVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This is disabled by default because it can take a long time for large initiatives such as the regulatory compliance initiatives.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>ComplianceWarningPercentageThreshold</maml:name>
@@ -588,6 +658,20 @@ The basic documentation is intended to be used by the customer of the Azure clou
           <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInDefinitionVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInInitiativeVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This is disabled by default because it can take a long time for large initiatives such as the regulatory compliance initiatives.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>ComplianceWarningPercentageThreshold</maml:name>
           <maml:description>
             <maml:para>The warning percentage threshold for policy compliance summary. Accepted range: 1 - 99.</maml:para>
@@ -666,6 +750,20 @@ The basic documentation is intended to be used by the customer of the Azure clou
             <maml:para>The output base directory.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInDefinitionVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInInitiativeVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This is disabled by default because it can take a long time for large initiatives such as the regulatory compliance initiatives.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>ComplianceWarningPercentageThreshold</maml:name>
@@ -755,6 +853,20 @@ The basic documentation is intended to be used by the customer of the Azure clou
           <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInDefinitionVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInInitiativeVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This is disabled by default because it can take a long time for large initiatives such as the regulatory compliance initiatives.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>ComplianceWarningPercentageThreshold</maml:name>
           <maml:description>
             <maml:para>The warning percentage threshold for policy compliance summary. Accepted range: 1 - 99.</maml:para>
@@ -854,6 +966,20 @@ The basic documentation is intended to be used by the customer of the Azure clou
             <maml:para>The Id of a child management group to generate the documentation for. The documentation will include the specified management group and all of its descendants.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInDefinitionVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+          <maml:name>compareBuiltInInitiativeVersions</maml:name>
+          <maml:description>
+            <maml:para>Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This is disabled by default because it can take a long time for large initiatives such as the regulatory compliance initiatives.</maml:para>
+          </maml:description>
+          <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
           <maml:name>ComplianceWarningPercentageThreshold</maml:name>
@@ -948,6 +1074,20 @@ The basic documentation is intended to be used by the customer of the Azure clou
           <maml:para>The Id of a child management group to generate the documentation for. The documentation will include the specified management group and all of its descendants.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+        <maml:name>compareBuiltInDefinitionVersions</maml:name>
+        <maml:description>
+          <maml:para>Compare the older versions of the built-in policy definitions in use with the latest version and display the differences on the policy definition pages.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+        <maml:name>compareBuiltInInitiativeVersions</maml:name>
+        <maml:description>
+          <maml:para>Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences on the policy initiative pages. This is disabled by default because it can take a long time for large initiatives such as the regulatory compliance initiatives.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="true">System.Boolean</command:parameterValue>
       </command:parameter>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>ComplianceWarningPercentageThreshold</maml:name>
@@ -1104,6 +1244,17 @@ The discovery data is decrypted using the provided AES encryption key and IV.</m
           <maml:para>PS C:\&gt; New-AzplDocumentation -PageStyle 'detailed' -BaseOutputPath 'C:\AzPolicyLens\Wiki' -Title 'Platform MG Documentation' -WikiStyle 'ado' -DiscoveryDataImportFilePath 'C:\AzPolicyLens\Wiki\Discovery.zip' -childManagementGroupId 'mg-platform'</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Generates the detailed Azure DevOps Wiki documentation scoped to the child management group `mg-platform` and all of its descendants, using unencrypted discovery data.</maml:para>
+        </maml:introduction>
+        <dev:code />
+        <dev:remarks />
+      </command:example>
+      <command:example>
+        <maml:title>--------- Example 5 ---------</maml:title>
+        <maml:introduction>
+          <maml:para>PS C:\&gt; New-AzplDocumentation -PageStyle 'detailed' -BaseOutputPath 'C:\AzPolicyLens\Wiki' -Title 'My Azure Policy Detailed Documentation' -WikiStyle 'github' -DiscoveryDataImportFilePath 'C:\AzPolicyLens\Wiki\Discovery.zip' -compareBuiltInDefinitionVersions $true -compareBuiltInInitiativeVersions $true</maml:para>
+          <maml:para>&#x80;</maml:para>
+          <maml:para>Generates the detailed GitHub Wiki documentation for the entire environment, and displays the differences between the older versions in use and the latest version for both built-in policy definitions and initiatives.
+Comparing initiative versions is disabled by default because it can take a long time for large initiatives.</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />

@@ -65,6 +65,12 @@ stages:
       - template: ../../settings.yml
       - name: scriptPath
         value: "scripts/environment-discovery.ps1"
+      - name: parseConfigScriptPath
+        value: "scripts/ado-policy-doc-parse-config-file.ps1"
+      - name: configFilePath
+        value: "configurations/ado-config.jsonc"
+      - name: configSchemaFilePath
+        value: "configurations/ado-config.schema.json"
     condition: ${{ parameters.condition }}
     jobs:
     - job: "environment_data_discovery"
@@ -77,6 +83,17 @@ stages:
       steps:
         - checkout: self
           fetchDepth: 0
+        - task: PowerShell@2
+          name: getConfig
+          displayName: "Get Configuration"
+          inputs:
+            targetType: "filePath"
+            pwsh: true
+            filePath: $(parseConfigScriptPath)
+            arguments:
+              -configFilePath "$(configFilePath)" `
+              -configSchemaFilePath "$(configSchemaFilePath)" `
+              -environment "${{ parameters.environmentName }}"
         - task: PowerShell@2
           displayName: "Install PowerShell modules"
           inputs:
@@ -113,7 +130,8 @@ stages:
             scriptArguments:
               -TopLevelManagementGroupName '${{ parameters.topLevelManagementGroupName }}' `
               -AdditionalBuiltInPolicyMetadataConfigFilePath '${{ parameters.additionalBuiltInPolicyMetadataConfigFilePath }}' `
-              -OutputFilePath '$(Build.ArtifactStagingDirectory)/${{ parameters.buildArtifactName }}/$(policyDocDiscoveryFileName)'
+              -OutputFilePath '$(Build.ArtifactStagingDirectory)/${{ parameters.buildArtifactName }}/$(policyDocDiscoveryFileName)' `
+              -UseStaticToken:$$(getConfig.UseStaticToken)
         - task: PublishBuildArtifacts@1
           displayName: "Publish Artifact"
           inputs:

@@ -44,6 +44,21 @@ inputs:
       and its child resources will be included in the wiki generation. If not
       specified, policies assigned to all management groups and subscriptions in
       the environment will be included.'
+  compareBuiltInDefinitionVersions:
+    required: false
+    default: 'true'
+    description:
+      'Compare the older versions of the built-in policy definitions in use with
+      the latest version. Allowed values are "true" or "false". Requires the
+      AzPolicyLens.Wiki module version 3.0.0 or later.'
+  compareBuiltInInitiativeVersions:
+    required: false
+    default: 'false'
+    description:
+      'Compare the older versions of the built-in policy initiatives in use with
+      the latest version. This can take a long time for large initiatives.
+      Allowed values are "true" or "false". Requires the AzPolicyLens.Wiki
+      module version 3.0.0 or later.'
   buildArtifactName:
     required: true
     description: 'Pipeline build artifact name to get the environment discovery data from'
@@ -72,7 +87,7 @@ runs:
   using: 'composite'
   steps:
     - name: Checkout source
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
 
@@ -100,7 +115,7 @@ runs:
         ./scripts/github-set-variables.ps1 -configFilePath ${{ env.variablesPath }}
 
     - name: Download Environment Discovery Artifact
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: ${{ inputs.buildArtifactName }}
         path: '${{ runner.temp }}/${{inputs.buildArtifactName}}'
@@ -150,6 +165,8 @@ runs:
           ExemptionExpiresOnWarningDays = [int]${{ env.policyDocExemptionExpiresOnWarningDays }}
           ComplianceWarningPercentageThreshold = [int]${{ env.policyDocComplianceWarningPercentageThreshold }}
           customSecurityControlPath = '${{ env.policyDocCustomSecurityControlPath }}'
+          compareBuiltInDefinitionVersions = '${{ inputs.compareBuiltInDefinitionVersions }}'
+          compareBuiltInInitiativeVersions = '${{ inputs.compareBuiltInInitiativeVersions }}'
           Title = '${{ inputs.title }}'
         }
         ./scripts/generate-wiki-pages.ps1 @params

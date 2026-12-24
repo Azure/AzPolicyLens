@@ -1,9 +1,9 @@
 <#
 ===================================================================================================================
 AUTHOR: Tao Yang
-DATE: 20/08/2025
+DATE: 24/04/2026
 NAME: github-policy-doc-parse-config-file.ps1
-VERSION: 1.0.0
+VERSION: 3.0.0
 COMMENT: parse the policy documentation configuration file and output wiki information to GitHub Action variables.
 ===================================================================================================================
 #>
@@ -129,10 +129,14 @@ foreach ($key in $environmentConfig.wiki.keys) {
   } else {
     $wikiConfig.deployKeySecretName = ''
   }
+  #optional settings, use the default values defined in the schema when they are not specified
+  $wikiConfig.compareBuiltInDefinitionVersions = "$($environmentConfig.wiki[$key].compareBuiltInDefinitionVersions ?? $true)".ToLower()
+  $wikiConfig.compareBuiltInInitiativeVersions = "$($environmentConfig.wiki[$key].compareBuiltInInitiativeVersions ?? $false)".ToLower()
   $wikis += $wikiConfig
 }
 
 $wikiCount = $wikis.count
+$useStaticToken = "$($environmentConfig.useStaticToken ?? $true)".ToLower()
 # Ensure wikis is always output as a JSON array
 if ($wikiCount -eq 0) {
   $wikis_json = '[]'
@@ -148,6 +152,9 @@ $wikisOutput = '{0}={1}' -f 'wikis', $wikis_json
 #$wikiCountOutput | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 echo $wikiCountOutput >> $env:GITHUB_OUTPUT
 Write-Verbose $wikiCountOutput -Verbose
+$useStaticTokenOutput = '{0}={1}' -f 'useStaticToken', $useStaticToken
+echo $useStaticTokenOutput >> $env:GITHUB_OUTPUT
+Write-Verbose $useStaticTokenOutput -Verbose
 #$wikisOutput | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 echo $wikisOutput >> $env:GITHUB_OUTPUT
 Write-Verbose $wikisOutput -Verbose

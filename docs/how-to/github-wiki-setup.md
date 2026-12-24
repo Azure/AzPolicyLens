@@ -87,7 +87,7 @@ After the PAT is generated, you will see the following permissions summary for t
 If you are using GitHub hosted runners, there is no additional software requirement as the necessary tools are already installed. If you are using self-hosted runners, please ensure that the following software is installed:
 
 - PowerShell 7.2 or above
-- Azure CLI or Az PowerShell Module (for generating Azure oAuth token during the wiki generation process)
+- Az PowerShell Module (for authenticating to Azure and retrieving Azure oAuth tokens during the environment discovery process)
 - Git (for pushing the generated wiki content to the GitHub Wiki repository)
 - AzPolicyTest PowerShell Module version 3.2.0 or later (for syntax validation of policy definitions and initiatives during the wiki generation process)
 
@@ -120,6 +120,38 @@ Create a dummy page and publish it to initialize the wiki repository. This page 
 To add the new wiki configurations to the pipeline, you will need to edit the [github-config.jsonc](../../configurations/github-config.jsonc) file in the `policies` repository.
 
 Follow the steps from the [Managing Pipeline Configuration Files](./pipeline-configuration-file.md) page to update the `github-config.jsonc` file.
+
+The `github-config.jsonc` file also supports the following optional settings:
+
+| Setting | Defined for | Default value | Description |
+| :------ | :---------- | :------------ | :---------- |
+| `useStaticToken` | Each environment | `true` | Use a single static Azure access token for the environment discovery. Set it to `false` only for large environments, where the token may expire before the discovery completes. See [Configure the Azure oAuth token handling for each environment](#86-configure-the-azure-oauth-token-handling-for-each-environment-optional) for details. |
+| `compareBuiltInDefinitionVersions` | Each wiki | `true` | Display the differences between the older versions of the built-in policy definitions in use and the latest version on the policy definition pages. |
+| `compareBuiltInInitiativeVersions` | Each wiki | `false` | Display the differences between the older versions of the built-in policy initiatives in use and the latest version on the policy initiative pages. This can take a long time for large initiatives, such as the regulatory compliance initiatives. |
+
+For example:
+
+```jsonc
+{
+  "environment": {
+    "dev": {
+      "description": "Development environment for policy documentation",
+      "useStaticToken": true,
+      "wiki": {
+        "engineering": {
+          // ...other wiki settings...
+          "compareBuiltInDefinitionVersions": true,
+          "compareBuiltInInitiativeVersions": true
+        }
+      }
+    }
+  }
+}
+```
+
+:memo: `compareBuiltInDefinitionVersions` and `compareBuiltInInitiativeVersions` require the `AzPolicyLens.Wiki` module version 3.0.0 or later. Make sure the `AzPolicyLensModuleVersion` variable in the [settings.yml](../../settings.yml) file is set to a supported version. These settings are ignored when an earlier version of the module is used.
+
+:memo: GitHub only displays the first 500 KiB of a wiki page. Comparing the initiative versions increases the size of the initiative pages, so the content at the end of the pages for large initiatives may be missing. See the [FAQ - What are the limitations of GitHub wikis for large Azure environments?](../faq.md#what-are-the-limitations-of-github-wikis-for-large-azure-environments) for details.
 
 ### 3. Configure additional metadata for the wiki (Strongly Recommended)
 
@@ -172,7 +204,7 @@ For each environment (Azure Management Group) that you want to generate wiki for
 
   - A json string that maps the credential for the [Azure Login Action](https://github.com/marketplace/actions/azure-login#creds)
 
-The workflow uses the `creds` input of the Azure Login Action to authenticate to Azure and generate an Azure oAuth token for accessing the Azure Resource Manager API during the wiki generation process.
+The workflow uses the `creds` input of the Azure Login Action to authenticate to Azure and retrieve Azure oAuth tokens for accessing the Azure Resource Manager API during the environment discovery process.
 
 Please refer to the GitHub documentation for `Azure Login Action` for how to create such credential json string and store it as GitHub Action secrets.
 
@@ -260,6 +292,24 @@ For example, the `dev` environment is defined in the following 3 locations:
 ![20](../images/github-action-09.jpg)
 
   :memo: By default the pipeline is configured to use the GitHub hosted runner image `ubuntu-latest`. If you want to use self-hosted runners, replace `runs-on: ubuntu-latest` with your self-hosted runners for each job in the workflow YAML file. Details about self-hosted runners can be found in the GitHub documentation [Using self-hosted runners in a workflow](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/use-in-a-workflow).
+
+#### 8.6. Configure the Azure oAuth token handling for each environment (Optional)
+
+By default, the environment discovery job obtains a single static Azure oAuth token at the start of the discovery and uses it for all API calls. This speeds up the discovery and is more efficient when the Azure environment is not too large. In a large environment, the static token may expire before the discovery completes. Only in this case, consider setting the `useStaticToken` property to `false` for the environment in the [github-config.jsonc](../../configurations/github-config.jsonc) file, so a new token is retrieved before each API call. i.e.
+
+```jsonc
+{
+  "environment": {
+    "dev": {
+      "description": "Development environment for policy documentation",
+      "useStaticToken": false,
+      "wiki": {
+        // ...wiki configurations...
+      }
+    }
+  }
+}
+```
 
 ### 9. Commit and push the changes to the GitHub repository
 

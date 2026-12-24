@@ -530,7 +530,9 @@ function filterDiscoveryData {
   )
   $filteredAssignments = @()
   $filteredInitiatives = @()
+  $filteredBuiltInInitiativeVersions = @()
   $filteredDefinitions = @()
+  $filteredBuiltInDefinitionVersions = @()
   $filteredExemptions = @()
   $filteredRoleAssignments = @()
   $filteredRoleDefinitions = @()
@@ -656,6 +658,12 @@ function filterDiscoveryData {
           $filteredPolicyMetadataIds += $policyDefinitionGroup.additionalMetadataId.tolower()
         }
       }
+      if ($initiative.properties.policyType -ieq 'builtin') {
+        $olderInitiativeVersions = $environmentDetails.builtInInitiativeVersions | Where-Object { $_.id -imatch "^$($initiative.id)/versions/*" }
+        if ($olderInitiativeVersions.count -gt 0) {
+          $filteredBuiltInInitiativeVersions += $olderInitiativeVersions
+        }
+      }
     }
   }
   Write-Verbose "[$(getCurrentUTCString)]: Found $($filteredInitiatives.Count) policy initiatives applicable to the subscriptions." -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
@@ -672,22 +680,57 @@ function filterDiscoveryData {
 
   #get policy metadata from the IDs
 
-  #get definitions from initiatives
+  #get definitions from initiatives and initiative versions (older versions of built-in initiatives)
   foreach ($initiative in $filteredInitiatives) {
     foreach ($definition in $initiative.properties.policyDefinitions) {
       $filteredDefinitionIds += $definition.policyDefinitionId.tolower()
     }
   }
-  #dedup the definition resource Ids
+  foreach ($initiativeVersion in $filteredBuiltInInitiativeVersions) {
+    foreach ($definition in $initiativeVersion.properties.policyDefinitions) {
+      $filteredDefinitionIds += $definition.policyDefinitionId.tolower()
+    }
+  }
+  #Dedup the definition resource Ids
   $filteredDefinitionIds = $filteredDefinitionIds | Sort-Object -Unique
+
   #get the definitions from the IDs
   foreach ($definitionId in $filteredDefinitionIds) {
     $definition = $environmentDetails.definitions | Where-Object { $_.id.tolower() -eq $definitionId }
     if ($definition) {
       $filteredDefinitions += $definition
+      if ($definition.properties.policyType -ieq 'builtin') {
+        $olderDefinitionVersions = $environmentDetails.builtInDefinitionVersions | Where-Object { $_.id -imatch "^$($definition.id)/versions/*" }
+        if ($olderDefinitionVersions.count -gt 0) {
+          $filteredBuiltInDefinitionVersions += $olderDefinitionVersions
+        }
+      }
     }
   }
   Write-Verbose "[$(getCurrentUTCString)]: Found $($filteredDefinitions.Count) policy definitions applicable to the subscriptions." -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
+
+  #get the older versions of the built-in initiatives and definitions that are used by the filtered assignments and initiatives
+  $filteredVersionIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+  foreach ($policyAssignment in $filteredAssignments) {
+    $assignedId = $policyAssignment.properties.policyDefinitionId
+    $assignedResource = @($filteredInitiatives) + @($filteredDefinitions) | Where-Object { $_.id -ieq $assignedId } | Select-Object -First 1
+    $effectiveVersion = getEffectivePolicyVersion -requiredVersion $policyAssignment.properties.definitionVersion -availableVersions $assignedResource.properties.versions
+    if ($effectiveVersion) {
+      [void]$filteredVersionIds.Add("$assignedId/versions/$effectiveVersion")
+    }
+  }
+  $filteredBuiltInInitiativeVersions = @($environmentDetails.builtInInitiativeVersions | Where-Object { $_ -and $filteredVersionIds.Contains($_.id) })
+  foreach ($initiative in @($filteredInitiatives) + $filteredBuiltInInitiativeVersions) {
+    foreach ($memberPolicy in $initiative.properties.policyDefinitions) {
+      $memberDefinition = $filteredDefinitions | Where-Object { $_.id -ieq $memberPolicy.policyDefinitionId } | Select-Object -First 1
+      $effectiveVersion = getEffectivePolicyVersion -requiredVersion $memberPolicy.definitionVersion -availableVersions $memberDefinition.properties.versions
+      if ($effectiveVersion) {
+        [void]$filteredVersionIds.Add("$($memberPolicy.policyDefinitionId)/versions/$effectiveVersion")
+      }
+    }
+  }
+  $filteredBuiltInDefinitionVersions = @($environmentDetails.builtInDefinitionVersions | Where-Object { $_ -and $filteredVersionIds.Contains($_.id) })
+  Write-Verbose "[$(getCurrentUTCString)]: Found $($filteredBuiltInInitiativeVersions.Count) older built-in initiative versions and $($filteredBuiltInDefinitionVersions.Count) older built-in definition versions applicable to the subscriptions." -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
 
   # get the exemptions applicable to the subscriptions
   foreach ($sub in $filteredSubscriptions) {
@@ -736,7 +779,9 @@ function filterDiscoveryData {
     topLevelManagementGroupName                   = $EnvironmentDetails.topLevelManagementGroupName
     assignments                                   = $filteredAssignments
     initiatives                                   = $filteredInitiatives
+    builtInInitiativeVersions                     = $filteredBuiltInInitiativeVersions
     definitions                                   = $filteredDefinitions
+    builtInDefinitionVersions                     = $filteredBuiltInDefinitionVersions
     exemptions                                    = $filteredExemptions
     subscriptionComplianceSummary                 = $filteredSubscriptionComplianceSummary
     roleAssignments                               = $filteredRoleAssignments
@@ -2569,6 +2614,15 @@ function buildPolicyDefinitionDetailedPageContent {
     $initiatives,
 
     [parameter(Mandatory = $true)]
+    [AllowEmptyCollection()]
+    [System.array]
+    $initiativeVersions,
+
+    [parameter(Mandatory = $false)]
+    [System.array]
+    $versions,
+
+    [parameter(Mandatory = $true)]
     [System.array]
     $assignments,
 
@@ -2585,9 +2639,14 @@ function buildPolicyDefinitionDetailedPageContent {
 
     [parameter(Mandatory = $true, HelpMessage = 'The wiki style. Supported values are "ado" and "github".')]
     [ValidateSet('ado', 'github')]
-    [string]$WikiStyle
+    [string]$WikiStyle,
+
+    [parameter(Mandatory = $false, HelpMessage = 'Compare the older versions of the built-in policy definitions in use with the latest version and display the differences.')]
+    [bool]$compareBuiltInDefinitionVersions = $true
   )
   $markdownCodeBlock = '```'
+  $initiativeResourceIdRegex = '(?im)\/providers\/microsoft\.authorization\/policysetdefinitions\/'
+  $builtInInitiativeResourceIdRegex = '(?im)^\/providers\/microsoft\.authorization\/policysetdefinitions\/'
   #filter out any 'hidden-' metadata
   $metadata = ConvertToOrderedHashtable -InputObject $($definition.properties.metadata)
   if ($PageStyle -ieq 'basic') {
@@ -2648,16 +2707,36 @@ function buildPolicyDefinitionDetailedPageContent {
   $wrappedEffects = $policyEffectConfig.effects | ForEach-Object { "``$($_)``" }
   $effects = $($wrappedEffects -join ', ')
   $defaultEffect = $policyEffectConfig.defaultEffectValue
-  #get the initiatives that the definition is a. member of
+  #get the initiatives that the definition is a member of
   $relatedInitiatives = $initiatives | Where-Object { $_.properties.policyDefinitions.policyDefinitionId -ieq $definition.id }
 
   #Get the assignments that are directly assigning this policy definition and related initiatives
   $relatedAssignments = @()
+  $relatedInitiativeVersionAssignments = @()
+  $relatedInitiativeVersions = @()
+  #directly assigned
   foreach ($a in $($assignments | Where-Object { $_.properties.policyDefinitionId -ieq $definition.id })) {
     $relatedAssignments += $a
   }
+  #assigned as part of an initiative (current version)
   foreach ($i in $relatedInitiatives) {
     $relatedAssignments += $assignments | Where-Object { $_.properties.policyDefinitionId -ieq $i.id }
+  }
+  #If the policy definition is a built-in policy, check for older versions of initiatives that include this policy definition
+  if ($definition.properties.policyType -ieq 'builtin') {
+    #also check for older versions of the initiatives that include this policy definition
+    $relatedInitiativeVersions = $initiativeVersions | Where-Object { $_.properties.policyDefinitions.policyDefinitionId -ieq $definition.id }
+
+    #assigned as part of an initiative (older versions)
+    foreach ($i in $relatedInitiativeVersions) {
+      $relatedInitiativeVersionAssignments += $assignments | Where-Object { $_.properties.policyDefinitionId -ieq $i.id }
+    }
+    #check the assignment id in each $relatedInitiativeVersionAssignments and add them to $relatedAssignments if not already present
+    foreach ($a in $relatedInitiativeVersionAssignments) {
+      if (-not ($relatedAssignments | Where-Object { $_.id -ieq $a.id })) {
+        $relatedAssignments += $a
+      }
+    }
   }
 
   $definitionOverviewTableData = [ordered]@{
@@ -2666,13 +2745,29 @@ function buildPolicyDefinitionDetailedPageContent {
     Id            = $definition.id
     Type          = $definition.properties.policyType
     Description   = $($definition.properties.description ? $($definition.properties.description) : $null)
-    Version       = $version
+    latestVersion = $version
     Mode          = $definition.properties.mode
     Effects       = $effects
     DefaultEffect = "``$defaultEffect``"
     InUse         = '``{0}``' -f ($(if ($definition.isInUse) { $definition.isInUse } else { 'false' })).ToString().ToUpper()
   }
-
+  $overviewNotes = @()
+  if ($definition.properties.policyType -ieq 'builtin') {
+    if ( $versions.count -gt 0) {
+      $definitionOverviewTableData.Add('OlderVersionAssigned', '``TRUE``')
+      $overviewNotes += ("This built-in policy definition has $($versions.count) older {0} either directly assigned or included in policy initiatives." -f ($versions.count -eq 1 ? 'version' : 'versions'))
+      $overviewNotes += 'All the information displayed on this page pertains to the latest version.'
+      $overviewNotes += 'The definition for the older versions are captured in the [Previous Versions in Assignments and Initiatives](#previous-versions-in-assignments-and-initiatives) section.'
+    } else {
+      $definitionOverviewTableData.Add('OlderVersionAssigned', '``FALSE``')
+      $overviewNotes += 'This built-in policy definition does not have any older versions assigned.'
+    }
+  } else {
+    $overviewNotes += 'This is a custom policy definition. Custom definitions do not support multiple versions.'
+  }
+  if ($WikiStyle -ieq 'github') {
+    $overviewNotes += 'If the end of this page is missing, it has been truncated because GitHub wikis only display the first 500 KB of a page. To view the full content, clone the wiki repository and open the Markdown file in an IDE such as Visual Studio Code.'
+  }
   if ($PageStyle -ieq 'detailed') {
     #Use AzPolicyTest to test definition syntax when the page style is detailed, exclude 2 tests for the DINE policies since many built-in policies violate these rules and they are not critical.
     $syntaxTestResult = Test-AzPolicyDefinition -content $definitionJson -PesterVerbosity 'None' -ExcludeTags 'DINETemplateVariables', 'DINETemplateOutputs', 'Mandatory'
@@ -2690,6 +2785,8 @@ function buildPolicyDefinitionDetailedPageContent {
   $PageContent += "`n`n"
   $PageContent += $(newMarkdownTable -data $definitionOverviewTableData -Orientation 'vertical')
   $PageContent += "`n`n"
+  $PageContent += buildQuotedAlert -type note -messages $overviewNotes -contentStyle list -WikiStyle $WikiFileMapping.WikiStyle
+  $PageContent += "`n`n"
   $PageContent += $(newMarkdownHeader -title "definition metadata" -level 3 -caseStyle 'TitleCase')
   $PageContent += "`n`n"
   $PageContent += "<details>"
@@ -2704,18 +2801,33 @@ function buildPolicyDefinitionDetailedPageContent {
   $PageContent += "`n`n"
   $PageContent += $(newMarkdownHeader -title "initiatives" -level 3 -caseStyle 'TitleCase')
   $PageContent += "`n`n"
-  if ($relatedInitiatives) {
+
+  $relatedInitiativesForDisplay = @($relatedInitiatives) + @($relatedInitiativeVersions)
+  $relatedInitiativesForDisplay = $relatedInitiativesForDisplay | Sort-Object -Property id -Unique
+
+  if ($relatedInitiativesForDisplay) {
     $relatedInitiativesTableData = @()
-    foreach ($initiative in $relatedInitiatives) {
-      $initiativeFileNameMapping = getWikiPageFileName -ResourceId $initiative.id -wikiFileMapping $wikiFileMapping
+    foreach ($initiative in $relatedInitiativesForDisplay) {
+      #Strip the version suffix so the file mapping resolves to the base initiative page
+      $initiativeResourceId = $initiative.id -replace '/versions/[^/]+$', ''
+      $initiativeName = ($initiativeResourceId -split '/')[-1]
+      $initiativeFileNameMapping = getWikiPageFileName -ResourceId $initiativeResourceId -wikiFileMapping $wikiFileMapping
       $initiativePageFileBaseName = $initiativeFileNameMapping.FileBaseName
       $initiativeFolderPath = $initiativeFileNameMapping.FileParentDirectory
       $initiativeLink = getRelativePath -FromPath $FromPath -ToPath $(Join-Path $initiativeFolderPath $initiativePageFileBaseName) -UseUnixPath $true
-
+      #calculate the effective definition version if the definition is a built-in definition
+      if ($definition.properties.policyType -eq 'BuiltIn') {
+        $effectiveDefinitionVersions = @(getMemberPolicyEffectiveVersion -initiative $initiative -policyDefinitionId $definition.id -availableVersions $definition.properties.versions)
+        $effectiveDefinitionVersion = @($effectiveDefinitionVersions | ForEach-Object { '``{0}``' -f $_ }) -join ', '
+      } else {
+        #Custom policy, there is only 1 version
+        $effectiveDefinitionVersion = '``{0}``' -f ($definition.properties.version ?? $definition.properties.metadata.version ?? '-')
+      }
       $relatedInitiativesTableData += [ordered]@{
-        Name        = "[$($initiative.name)]($initiativeLink)"
-        DisplayName = $initiative.properties.displayName
-        Description = $initiative.properties.description
+        Name              = "[$initiativeName]($initiativeLink)"
+        DisplayName       = $initiative.properties.displayName
+        initiativeVersion = $initiative.properties.version ?? $initiative.properties.metadata.version ?? '-'
+        definitionVersion = $effectiveDefinitionVersion
       }
     }
     $PageContent += ":bookmark: This policy definition is part of the following policy initiatives:"
@@ -2736,11 +2848,46 @@ function buildPolicyDefinitionDetailedPageContent {
       $assignmentPageFileBaseName = $AssignmentFileNameMapping.FileBaseName
       $assignmentFolderPath = $AssignmentFileNameMapping.FileParentDirectory
       $assignmentLink = getRelativePath -FromPath $FromPath -ToPath $(Join-Path $assignmentFolderPath $assignmentPageFileBaseName) -UseUnixPath $true
+      #Calculate the effective definition version for the assignment if it's a built-in policy definition
+      if ($definition.properties.policyType -ieq 'BuiltIn') {
+        $assignedDefId = $assignment.properties.policyDefinitionId
+        if ($assignedDefId -imatch $initiativeResourceIdRegex) {
+          $assignedInitiative = $initiatives | Where-Object { $_.id -ieq $assignedDefId }
+          #an initiative is assigned. check if it's a built-in initiative
+          if ($assignedDefId -imatch $builtInInitiativeResourceIdRegex) {
+            #built-in initiative, get the effective initiative Version first
+            $initiativeVersion = getEffectivePolicyVersion -requiredVersion $assignment.properties.definitionVersion -availableVersions $assignedInitiative.properties.versions
+            # Check if the initiative version is the latest available version
+            if ($initiativeVersion -ieq $assignedInitiative.properties.version) {
+              #Latest version in use, the initiative definition should come from $initiative
+              $effectiveDefinitionVersions = @(getMemberPolicyEffectiveVersion -initiative $assignedInitiative -policyDefinitionId $definition.id -availableVersions $definition.properties.versions)
+              $effectiveDefinitionVersion = @($effectiveDefinitionVersions | ForEach-Object { '``{0}``' -f $_ }) -join ', '
+            } else {
+              #the assigned initiative is not at the latest version
+              $assignedInitiativeVersionId = "{0}/versions/{1}" -f $assignedInitiative.id, $initiativeVersion
+              $assignedInitiativeVersion = $initiativeVersions | Where-Object { $_.id -ieq $assignedInitiativeVersionId }
+              $effectiveDefinitionVersions = @(getMemberPolicyEffectiveVersion -initiative $assignedInitiativeVersion -policyDefinitionId $definition.id -availableVersions $definition.properties.versions)
+              $effectiveDefinitionVersion = @($effectiveDefinitionVersions | ForEach-Object { '``{0}``' -f $_ }) -join ', '
+            }
+          } else {
+            #custom policy initiative, there's only 1 version
+            $effectiveDefinitionVersions = @(getMemberPolicyEffectiveVersion -initiative $assignedInitiative -policyDefinitionId $definition.id -availableVersions $definition.properties.versions)
+            $effectiveDefinitionVersion = @($effectiveDefinitionVersions | ForEach-Object { '``{0}``' -f $_ }) -join ', '
+          }
+        } else {
+          #the policy definition is directly assigned.
+          $effectiveDefinitionVersion = getEffectivePolicyVersion -requiredVersion $assignment.properties.definitionVersion -availableVersions $definition.properties.versions
+          $effectiveDefinitionVersion = "``$effectiveDefinitionVersion``"
+        }
+      } else {
+        $effectiveDefinitionVersion = $definition.properties.version ?? $definition.properties.metadata.version ?? '-'
+        $effectiveDefinitionVersion = "``$effectiveDefinitionVersion``"
+      }
 
       $relatedAssignmentsTableData += [ordered]@{
-        Name        = "[$($assignment.name)]($assignmentLink)"
-        DisplayName = $assignment.properties.displayName
-        Description = $assignment.properties.description
+        Name              = "[$($assignment.name)]($assignmentLink)"
+        DisplayName       = $assignment.properties.displayName
+        definitionVersion = $effectiveDefinitionVersion
       }
     }
     $PageContent += $(newMarkdownTableFromArray -data $relatedAssignmentsTableData)
@@ -2779,6 +2926,67 @@ function buildPolicyDefinitionDetailedPageContent {
   $PageContent += "$markdownCodeBlock`n"
   $PageContent += "`n`n</details>`n`n"
 
+  #Display the old versions section if applicable
+  if ($definition.properties.policyType -ieq 'builtin' -and $versions.count -gt 0) {
+    $PageContent += $(newMarkdownHeader -title "Previous Versions in Assignments and Initiatives" -level 2 -caseStyle 'UpperCase')
+    $PageContent += "`n`n"
+    foreach ($v in $versions) {
+      $versionMetadata = ConvertToOrderedHashtable -InputObject $($v.properties.metadata)
+      #remove lastSyncedToArgOn metadata from built-in policies
+      $lastSyncedToArgOnKey = $versionMetadata.Keys | Where-Object { $_ -match '^lastSyncedToArgOn$' }
+      foreach ($key in $lastSyncedToArgOnKey) {
+        $versionMetadata.Remove($key)
+      }
+
+      $versionData = [ordered]@{
+        name       = $v.name
+        properties = [ordered]@{
+          displayName = $v.properties.displayName
+          description = $v.properties.description
+          policyType  = $v.properties.policyType
+          metadata    = $versionMetadata
+          version     = $v.properties.policyType -ieq 'builtin' ? $v.properties.version : $null
+          mode        = $v.properties.mode
+          parameters  = $v.properties.parameters
+          policyRule  = [ordered]@{
+            if   = $v.properties.policyRule.if
+            then = $v.properties.policyRule.then
+          }
+        }
+        id         = $v.id
+      }
+      $versionJson = buildPolicyDefinitionJson -PolicyDefinition $versionData
+      $PageContent += $(newMarkdownHeader -title "Version $($v.name)" -level 3 -caseStyle 'TitleCase')
+      $PageContent += "`n`n"
+      if ($compareBuiltInDefinitionVersions) {
+        $PageContent += $(newMarkdownHeader -title "Changes from ``$($v.name)`` to ``$version``" -level 4 -caseStyle 'Original')
+        $PageContent += "`n`n"
+        $PageContent += "<details>"
+        $PageContent += "`n`n"
+        $PageContent += "<summary>Click to expand</summary>"
+        $PageContent += "`n`n"
+        $versionDiff = buildJsonDiffMarkdown -ReferenceJson $versionJson -DifferenceJson $definitionJson
+        $PageContent += $versionDiff ? $versionDiff : 'No differences found.'
+        $PageContent += "`n`n"
+        $PageContent += "</details>"
+        $PageContent += "`n`n"
+      }
+      $PageContent += $(newMarkdownHeader -title "Definition JSON" -level 4 -caseStyle 'Original')
+      $PageContent += "`n`n"
+      $PageContent += "<details>"
+      $PageContent += "`n`n"
+      $PageContent += "<summary>Click to expand</summary>"
+      $PageContent += "`n`n"
+      $PageContent += $markdownCodeBlock + "json`n"
+      $PageContent += $versionJson
+      $PageContent += "`n`n"
+      $PageContent += "$markdownCodeBlock`n"
+      $PageContent += "`n`n"
+      $PageContent += "</details>"
+      $PageContent += "`n`n"
+    }
+  }
+
   Write-Verbose $PageContent -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
   $PageContent
 }
@@ -2796,11 +3004,16 @@ function buildPolicyInitiativeDetailedPageContent {
     [System.Object]
     $initiative,
 
+    [parameter(Mandatory = $false)]
+    [System.array]
+    $versions,
+
     [parameter(Mandatory = $true)]
     [System.array]
     $assignments,
 
     [parameter(Mandatory = $true)]
+    [AllowEmptyCollection()]
     [Array]
     $policyMetadata,
 
@@ -2820,7 +3033,10 @@ function buildPolicyInitiativeDetailedPageContent {
 
     [parameter(Mandatory = $true, HelpMessage = 'The wiki style. Supported values are "ado" and "github".')]
     [ValidateSet('ado', 'github')]
-    [string]$WikiStyle
+    [string]$WikiStyle,
+
+    [parameter(Mandatory = $false, HelpMessage = 'Compare the older versions of the built-in policy initiatives in use with the latest version and display the differences. This can take a long time for large initiatives.')]
+    [bool]$compareBuiltInInitiativeVersions = $false
   )
   $markdownCodeBlock = '```'
   #build initiative definition json
@@ -2877,20 +3093,38 @@ function buildPolicyInitiativeDetailedPageContent {
       version                = $initiative.properties.policyType -ieq 'builtin' ? $initiative.properties.version : $null
       parameters             = $initiative.properties.parameters
       policyDefinitionGroups = $initiative.properties.policyDefinitionGroups
-      policyDefinitions      = $initiative.properties.policyDefinitions | select-Object -Property 'policyDefinitionReferenceId', 'policyDefinitionId', 'definitionVersion', 'parameters', 'groupNames'
+      policyDefinitions      = @($initiative.properties.policyDefinitions | select-Object -Property 'policyDefinitionReferenceId', 'policyDefinitionId', 'definitionVersion', 'parameters', 'groupNames')
       versions               = $initiative.properties.policyType -ieq 'builtin' ? $initiative.properties.versions : $null
     }
     id         = $initiative.id
   }
   $definitionJson = buildPolicyDefinitionJson -PolicyDefinition $definitionData
   $definitionOverviewTableData = [ordered]@{
-    displayName = "**$($initiative.properties.displayName)**"
-    name        = $initiative.name
-    id          = $initiative.id
-    type        = $initiative.properties.policyType
-    description = $($initiative.properties.description ? $($initiative.properties.description) : $null)
-    Version     = $version
-    InUse       = '``{0}``' -f $initiative.isInUse.ToUpper()
+    displayName   = "**$($initiative.properties.displayName)**"
+    name          = $initiative.name
+    id            = $initiative.id
+    type          = $initiative.properties.policyType
+    description   = $($initiative.properties.description ? $($initiative.properties.description) : $null)
+    latestVersion = $version
+    InUse         = '``{0}``' -f $initiative.isInUse.ToUpper()
+  }
+
+  $overviewNotes = @()
+  if ($initiative.properties.policyType -ieq 'builtin') {
+    if ( $versions.count -gt 0) {
+      $definitionOverviewTableData.Add('OlderVersionAssigned', '``TRUE``')
+      $overviewNotes += ("This built-in policy initiative has $($versions.count) older {0} assigned." -f ($versions.count -eq 1 ? 'version' : 'versions'))
+      $overviewNotes += 'All the information displayed on this page pertains to the latest version.'
+      $overviewNotes += 'The initiative definitions for the older versions are captured in the [Currently Assigned Previous Versions](#currently-assigned-previous-versions) section.'
+    } else {
+      $definitionOverviewTableData.Add('OlderVersionAssigned', '``FALSE``')
+      $overviewNotes += 'This built-in policy initiative does not have any older versions assigned.'
+    }
+  } else {
+    $overviewNotes += 'This is a custom policy initiative. Custom initiatives do not support multiple versions.'
+  }
+  if ($WikiStyle -ieq 'github') {
+    $overviewNotes += 'If the end of this page is missing, it has been truncated because GitHub wikis only display the first 500 KB of a page. To view the full content, clone the wiki repository and open the Markdown file in an IDE such as Visual Studio Code.'
   }
   if ($PageStyle -ieq 'detailed') {
     #Use AzPolicyTest to test definition syntax when the page style is detailed.
@@ -2949,7 +3183,7 @@ function buildPolicyInitiativeDetailedPageContent {
     $policyEffectConfig = getPolicyEffect -policyObject $PolicyDefinition
     $effects = $($($policyEffectConfig.effects | ForEach-Object { '`{0}`' -f $_ }) -join ', ')
     $defaultEffect = $policyEffectConfig.defaultEffectValue
-    $groupNames = $($($policy.groupNames | ForEach-Object { '`{0}`' -f $_ }) -join ', ')
+    $groupNames = $policy.groupNames.count -gt 0 ? $($($policy.groupNames | ForEach-Object { '`{0}`' -f $_ }) -join ', ') : '`-`'
     $DefinitionFileNameMapping = getWikiPageFileName -ResourceId $PolicyDefinition.id -wikiFileMapping $WikiFileMapping
     $definitionPageFileBaseName = $DefinitionFileNameMapping.FileBaseName
     $definitionFolderPath = $DefinitionFileNameMapping.FileParentDirectory
@@ -2978,6 +3212,8 @@ function buildPolicyInitiativeDetailedPageContent {
   $PageContent += "`n`n"
   $PageContent += $(newMarkdownTable -data $definitionOverviewTableData -Orientation 'vertical')
   $PageContent += "`n`n"
+  $PageContent += buildQuotedAlert -type note -messages $overviewNotes -contentStyle list -WikiStyle $WikiFileMapping.WikiStyle
+  $PageContent += "`n`n"
   $PageContent += $(newMarkdownHeader -title "initiative metadata" -level 3 -caseStyle 'TitleCase')
   $PageContent += "`n`n"
   $PageContent += "<details>"
@@ -2999,11 +3235,18 @@ function buildPolicyInitiativeDetailedPageContent {
       $assignmentPageFileBaseName = $AssignmentFileNameMapping.FileBaseName
       $assignmentFolderPath = $AssignmentFileNameMapping.FileParentDirectory
       $assignmentLink = getRelativePath -FromPath $OutputPath -ToPath $(Join-Path $assignmentFolderPath $assignmentPageFileBaseName) -UseUnixPath $true
-
+      $effectiveVersionForAssignment = $null
+      #For built-in initiatives, check the effective version if the assignment has 'definitionVersion' defined
+      if ($initiative.properties.policyType -ieq 'builtin' -and $assignment.properties.definitionVersion) {
+        $effectiveVersion = getEffectivePolicyVersion -requiredVersion $assignment.properties.definitionVersion -availableVersions $initiative.properties.versions
+        if ($effectiveVersion) {
+          $effectiveVersionForAssignment = $effectiveVersion
+        }
+      }
       $relatedAssignmentsTableData += [ordered]@{
-        Name        = "[$($assignment.name)]($assignmentLink)"
-        DisplayName = $assignment.properties.displayName
-        Description = $assignment.properties.description
+        Name              = "[$($assignment.name)]($assignmentLink)"
+        DisplayName       = $assignment.properties.displayName
+        initiativeVersion = $effectiveVersionForAssignment ? "``$effectiveVersionForAssignment``" : '`-`'
       }
     }
     $PageContent += ":bookmark: The following policy assignments are assigning this policy initiative:"
@@ -3084,6 +3327,65 @@ function buildPolicyInitiativeDetailedPageContent {
   $PageContent += "`n`n"
   $PageContent += "</details>"
   $PageContent += "`n`n"
+
+  #Display the old versions section if applicable
+  if ($initiative.properties.policyType -ieq 'builtin' -and $versions.count -gt 0) {
+    $PageContent += $(newMarkdownHeader -title "Currently Assigned Previous Versions" -level 2 -caseStyle 'UpperCase')
+    $PageContent += "`n`n"
+    foreach ($v in $versions) {
+      $versionMetadata = ConvertToOrderedHashtable -InputObject $($v.properties.metadata)
+      #remove lastSyncedToArgOn metadata from built-in policies
+      $lastSyncedToArgOnKey = $versionMetadata.Keys | Where-Object { $_ -match '^lastSyncedToArgOn$' }
+      foreach ($key in $lastSyncedToArgOnKey) {
+        $versionMetadata.Remove($key)
+      }
+
+      $versionData = [ordered]@{
+        name       = $v.name
+        properties = [ordered]@{
+          displayName            = $v.properties.displayName
+          description            = $($v.properties.description ? $($v.properties.description) : $null)
+          policyType             = $v.properties.policyType
+          metadata               = $versionMetadata
+          version                = $v.properties.policyType -ieq 'builtin' ? $v.properties.version : $null
+          parameters             = $v.properties.parameters
+          policyDefinitionGroups = $v.properties.policyDefinitionGroups
+          policyDefinitions      = @($v.properties.policyDefinitions | select-Object -Property 'policyDefinitionReferenceId', 'policyDefinitionId', 'definitionVersion', 'parameters', 'groupNames')
+        }
+        id         = $v.id
+      }
+      $versionJson = buildPolicyDefinitionJson -PolicyDefinition $versionData
+      $PageContent += $(newMarkdownHeader -title "Version $($v.name)" -level 3 -caseStyle 'TitleCase')
+      $PageContent += "`n`n"
+      if ($compareBuiltInInitiativeVersions) {
+        $PageContent += $(newMarkdownHeader -title "Changes from ``$($v.name)`` to ``$version``" -level 4 -caseStyle 'Original')
+        $PageContent += "`n`n"
+        $PageContent += "<details>"
+        $PageContent += "`n`n"
+        $PageContent += "<summary>Click to expand</summary>"
+        $PageContent += "`n`n"
+        $versionDiff = buildJsonDiffMarkdown -ReferenceJson $versionJson -DifferenceJson $definitionJson
+        $PageContent += $versionDiff ? $versionDiff : 'No differences found.'
+        $PageContent += "`n`n"
+        $PageContent += "</details>"
+        $PageContent += "`n`n"
+      }
+      $PageContent += $(newMarkdownHeader -title "Definition JSON" -level 4 -caseStyle 'Original')
+      $PageContent += "`n`n"
+      $PageContent += "<details>"
+      $PageContent += "`n`n"
+      $PageContent += "<summary>Click to expand</summary>"
+      $PageContent += "`n`n"
+      $PageContent += $markdownCodeBlock + "json`n"
+      $PageContent += $versionJson
+      $PageContent += "`n`n"
+      $PageContent += "$markdownCodeBlock`n"
+      $PageContent += "`n`n"
+      $PageContent += "</details>"
+      $PageContent += "`n`n"
+    }
+  }
+
   $PageContent
 }
 
@@ -3584,6 +3886,10 @@ function buildRecommendationMarkdown {
   $unassignedCustomDefinitions = $EnvironmentDiscoveryData.definitions | Where-Object { $_.isInUse -ieq 'false' -and $_.properties.policyType -ieq 'custom' }
   #directly assigned policy definitions
   $definitionAssignments = $EnvironmentDiscoveryData.assignments | Where-Object { $_.properties.policyDefinitionId -match '(?i)\/providers\/microsoft.authorization\/policydefinitions\/' }
+  #old builtin initiative versions
+  $builtInInitiativeVersions = $environmentDiscoveryData.builtInInitiativeVersions
+  #old builtin definition versions
+  $builtInDefinitionVersions = $environmentDiscoveryData.builtInDefinitionVersions
 
   #get unused policy definition group from custom initiatives
   $unUsedPolicyDefinitionGroupTableData = @()
@@ -3657,6 +3963,21 @@ function buildRecommendationMarkdown {
     if ($uniqueGroupNames.Count -gt 1) {
       $misMatchPolicyDefinitionGroupNames += $group
     }
+  }
+
+  #old builtin initiative and definition versions in use
+  $oldBuiltInInitiativeVersionsInUse = @()
+  $oldBuiltInDefinitionVersionsInUse = @()
+  #Extract the unique initiative resource id from $builtInInitiativeVersions by removing the '/versions/<version number>' suffix
+  $initiativeIdsWithOldVersionsInUse = @($builtInInitiativeVersions | Where-Object { $_ } | ForEach-Object { $_.id -replace '/versions/[^/]+$', '' } | Sort-Object -Unique)
+  #Extract the unique definition resource id from $builtInDefinitionVersions by removing the '/versions/<version number>' suffix
+  $definitionIdsWithOldVersionsInUse = @($builtInDefinitionVersions | Where-Object { $_ } | ForEach-Object { $_.id -replace '/versions/[^/]+$', '' } | Sort-Object -Unique)
+  foreach ($initiativeId in $initiativeIdsWithOldVersionsInUse) {
+    $oldBuiltInInitiativeVersionsInUse += $EnvironmentDiscoveryData.initiatives | Where-Object { $_.id -eq $initiativeId }
+  }
+  $allDefinitions = @($EnvironmentDiscoveryData.definitions) + @($EnvironmentDiscoveryData.builtInDefinitionInUnAssignedCustomInitiative)
+  foreach ($definitionId in $definitionIdsWithOldVersionsInUse) {
+    $oldBuiltInDefinitionVersionsInUse += $allDefinitions | Where-Object { $_.id -eq $definitionId } | Select-Object -First 1
   }
   $pageContent = ''
   $pageContent += $(newMarkdownHeader -title "Recommendations" -level 2 -caseStyle 'UpperCase')
@@ -3753,6 +4074,7 @@ function buildRecommendationMarkdown {
     $pageContent += "`n`n"
   }
   if ($undefinedSecurityControls.count -gt 0) {
+    $initiativeCheckPassed = $false
     Write-Verbose "[$(getCurrentUTCString)]: Generating Policy Initiative Recommendations for undefined security controls." -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
     $pageContent += "**Undefined Security Controls in Custom Policy Initiatives**`n`n"
     $pageContent += ":exclamation: **$($undefinedSecurityControls.count) Undefined Security Controls detected from custom Policy Initiatives.**`n`n"
@@ -3809,6 +4131,16 @@ function buildRecommendationMarkdown {
     $pageContent += "</details>"
     $pageContent += "`n`n"
   }
+  if ($oldBuiltInInitiativeVersionsInUse.count -gt 0) {
+    $initiativeCheckPassed = $false
+    Write-Verbose "[$(getCurrentUTCString)]: Generating Policy Initiative Recommendations for old built-in initiative versions in use." -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
+    $pageContent += "**Old Built-in Initiative Versions in Use**`n`n"
+    $pageContent += ":exclamation: **$($oldBuiltInInitiativeVersionsInUse.count) Built-in {0} Older versions currently in use.**`n`n" -f ($oldBuiltInInitiativeVersionsInUse.count -eq 1?'Initiative has':'Initiatives have')
+    $pageContent += "Please review and update the assignments to use the latest versions of the initiatives."
+    $pageContent += "`n`n"
+    $pageContent += buildPolicyDefinitionInitiativeMarkdownTable -policyResources $oldBuiltInInitiativeVersionsInUse -WikiFileMapping $WikiFileMapping -policyResourceType 'initiative'
+    $pageContent += "`n`n"
+  }
 
   if ($initiativeCheckPassed -eq $true) {
     Write-Verbose "[$(getCurrentUTCString)]: No Policy Initiative recommendations found." -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
@@ -3854,6 +4186,16 @@ function buildRecommendationMarkdown {
     $pageContent += "They may have been created for testing in the past or may not be needed anymore. Please review and delete them if they are no longer required."
     $pageContent += "`n`n"
     $pageContent += buildPolicyDefinitionInitiativeMarkdownTable -policyResources $unassignedCustomDefinitions -WikiFileMapping $WikiFileMapping -policyResourceType 'definition'
+    $pageContent += "`n`n"
+  }
+  if ($oldBuiltInDefinitionVersionsInUse.count -gt 0) {
+    $definitionCheckPassed = $false
+    Write-Verbose "[$(getCurrentUTCString)]: Generating Policy Definition Recommendations for old built-in definition versions in use." -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
+    $pageContent += "**Old Built-in Definition Versions in Use**`n`n"
+    $pageContent += ":exclamation: **$($oldBuiltInDefinitionVersionsInUse.count) Built-in {0} Older versions currently in use.**`n`n" -f ($oldBuiltInDefinitionVersionsInUse.count -eq 1?'Definition has':'Definitions have')
+    $pageContent += "Please review and update the assignments and initiatives to use the latest versions of the definitions."
+    $pageContent += "`n`n"
+    $pageContent += buildPolicyDefinitionInitiativeMarkdownTable -policyResources $oldBuiltInDefinitionVersionsInUse -WikiFileMapping $WikiFileMapping -policyResourceType 'definition'
     $pageContent += "`n`n"
   }
 
@@ -4210,7 +4552,7 @@ function ConvertAsciiHyphenToUnicode {
 
     # Define byte constants
     $asciiHyphenByte = 0x2D                    # ASCII hyphen-minus (-)
-    $unicodeHyphenBytes = @(0xE2, 0x80, 0x90) # UTF-8 for Unicode hyphen (‐) U+2010
+    $unicodeHyphenBytes = @(0xE2, 0x80, 0x90) # UTF-8 for Unicode hyphen U+2010
 
     # Create dynamic byte array for output
     $outputBytes = New-Object System.Collections.Generic.List[System.Byte]
@@ -4864,7 +5206,7 @@ function getComplianceRatingSummaryForFramework {
     $customControl = $CustomSecurityControlFileConfig | Where-Object { $_.framework -ieq $framework }
     foreach ($control in $customControl) {
       Write-Verbose "  - Processing custom security control '$($control.controlId)'." -Verbose:($PSCmdlet.MyInvocation.BoundParameters["Verbose"].IsPresent -eq $true)
-      $complianceSummary = $EnvironmentDiscoveryData.complianceSummaryByPolicyDefinitionGroup | where-object { $_.policyDefinitionGroupName -ieq $control.controlId -and $_.policyMetadataId -eq $null }
+      $complianceSummary = $EnvironmentDiscoveryData.complianceSummaryByPolicyDefinitionGroup | where-object { $_.policyDefinitionGroupName -ieq $control.controlId -and $null -eq $_.policyMetadataId }
       foreach ($cs in $complianceSummary) {
         $compliantCount = $compliantCount + $cs.compliantCount
         $nonCompliantCount = $nonCompliantCount + $cs.nonCompliantCount
